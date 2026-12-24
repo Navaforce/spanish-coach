@@ -55,6 +55,7 @@
 <div id="status">Tap Start. Tap any word or the bubble for English.</div>
 <div id="bar">
   <button id="start">Start</button>
+  <button id="done" disabled style="flex:1.8">Done speaking</button>
   <button id="pause" class="alt" disabled>Pause</button>
 </div>
 
@@ -62,7 +63,7 @@
   <strong>Setup (stored only on this phone)</strong>
   <label>Worker URL<input id="s-url" placeholder="https://spanish-coach-proxy.xxx.workers.dev" autocapitalize="off" autocorrect="off"></label>
   <label>Install token<input id="s-tok" type="password" autocapitalize="off" autocorrect="off"></label>
-  <label>Wait after I stop talking (seconds, 1 to 4)<input id="s-hold" type="number" min="1" max="4" step="0.5" inputmode="decimal"></label>
+  <label>Also reply automatically after silence (seconds, 0 = off, use the Done button)<input id="s-hold" type="number" min="0" max="5" step="0.5" inputmode="decimal"></label>
   <button id="s-save">Save</button> <button id="s-close" style="background:#888">Close</button>
 </dialog>
 
@@ -76,9 +77,9 @@ let history = [], state = 'idle', rec = null, wake = null, tEnd = 0, tReply = 0;
 
 $('dialect').value = LS.get('dialect') || 'mexico';
 $('dialect').onchange = () => LS.set('dialect', $('dialect').value);
-$('gear').onclick = () => { $('s-url').value = LS.get('url'); $('s-tok').value = LS.get('tok'); $('s-hold').value = LS.get('hold') || 2; $('setup').showModal(); };
+$('gear').onclick = () => { $('s-url').value = LS.get('url'); $('s-tok').value = LS.get('tok'); $('s-hold').value = LS.get('auto') || 0; $('setup').showModal(); };
 $('s-close').onclick = () => $('setup').close();
-$('s-save').onclick = () => { LS.set('url', $('s-url').value.trim().replace(/\/$/,'')); LS.set('tok', $('s-tok').value.trim()); LS.set('hold', Math.min(4, Math.max(1, parseFloat($('s-hold').value) || 2))); $('setup').close(); };
+$('s-save').onclick = () => { LS.set('url', $('s-url').value.trim().replace(/\/$/,'')); LS.set('tok', $('s-tok').value.trim()); LS.set('auto', Math.min(5, Math.max(0, parseFloat($('s-hold').value) || 0))); $('setup').close(); };
 
 const status = t => $('status').textContent = t;
 
@@ -130,7 +131,7 @@ function speak(text) {
   });
 }
 
-const holdMs = () => (parseFloat(LS.get('hold')) || 2) * 1000;
+const holdMs = () => { const v = parseFloat(LS.get('auto')); return (isNaN(v) ? 0 : v) * 1000; };
 let curS = null;
 function listen(keep) {
   if (state !== 'listening') return;
@@ -144,8 +145,8 @@ function listen(keep) {
     s.last = t; s.lastAt = performance.now();
     if (!s.bubble) s.bubble = addMsg('me', '');
     setText(s.bubble, (s.carry + ' ' + t).trim(), true);
-    clearTimeout(s.timer); s.timer = setTimeout(() => finish(s), holdMs());
-    status('Listening... I reply after ' + (holdMs() / 1000) + ' s of silence');
+    clearTimeout(s.timer); if (holdMs() > 0) s.timer = setTimeout(() => finish(s), holdMs());
+    status(holdMs() > 0 ? 'Listening... I reply after ' + (holdMs() / 1000) + ' s of silence' : 'Listening... tap Done speaking when finished');
   };
   rec.onerror = e => { if (e.error === 'not-allowed' || e.error === 'service-not-allowed') { status('Microphone blocked. Check Settings.'); state = 'idle'; setButtons(); } };
   rec.onend = () => {
@@ -153,14 +154,14 @@ function listen(keep) {
     s.carry = (s.carry + ' ' + s.last).trim(); s.last = '';
     setTimeout(() => listen(s), 150);
   };
-  status('Listening...'); try { rec.start(); } catch (e) { setTimeout(() => listen(s), 400); }
+  $('done').disabled = false; status(holdMs() > 0 ? 'Listening...' : 'Listening... tap Done speaking when finished'); try { rec.start(); } catch (e) { setTimeout(() => listen(s), 400); }
 }
 function finish(s) {
   if (s.done || state !== 'listening') return;
-  s.done = true; clearTimeout(s.timer);
   const text = (s.carry + ' ' + s.last).trim();
+  if (!text) { status('Say something first, then tap Done speaking'); return; }
+  s.done = true; clearTimeout(s.timer); $('done').disabled = true;
   try { rec.stop(); } catch (e) {}
-  if (!text) { s.done = false; return; }
   tEnd = s.lastAt; setText(s.bubble, text); turn(text);
 }
 
@@ -174,7 +175,8 @@ async function turn(text) {
   if (state === 'speaking') { state = 'listening'; tEnd = 0; listen(); }
 }
 
-function setButtons() { $('start').disabled = state !== 'idle'; $('pause').disabled = state === 'idle'; $('start').textContent = history.length ? 'Resume' : 'Start'; }
+$('done').onclick = () => { if (curS) finish(curS); };
+function setButtons() { $('start').disabled = state !== 'idle'; if (state === 'idle') $('done').disabled = true; $('pause').disabled = state === 'idle'; $('start').textContent = history.length ? 'Resume' : 'Start'; }
 
 $('start').onclick = async () => {
   const u = new SpeechSynthesisUtterance(''); u.volume = 0; speechSynthesis.speak(u);
@@ -190,7 +192,7 @@ $('start').onclick = async () => {
 };
 
 $('pause').onclick = async () => {
-  state = 'idle'; if (curS) { clearTimeout(curS.timer); curS.done = true; } try { rec && rec.abort(); } catch (e) {} speechSynthesis.cancel(); if (wake) { wake.release().catch(()=>{}); wake = null; }
+  state = 'idle'; $('done').disabled = true; if (curS) { clearTimeout(curS.timer); curS.done = true; } try { rec && rec.abort(); } catch (e) {} speechSynthesis.cancel(); if (wake) { wake.release().catch(()=>{}); wake = null; }
   setButtons();
   if (!history.some(m => m.role === 'user')) { status('Paused.'); return; }
   status('Reviewing your Spanish...');
