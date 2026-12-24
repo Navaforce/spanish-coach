@@ -85,6 +85,7 @@
 <div id="serape"></div>
 <div id="bar">
   <button id="main" style="flex:2">Start</button>
+  <button id="retry" class="alt" style="background:#e8870e;box-shadow:0 4px 0 #a35a06" hidden>Retry</button>
   <button id="pause" class="alt" disabled>Pause</button>
 </div>
 
@@ -101,9 +102,9 @@
 <dialog id="profile"><div id="p-body"></div><button class="btn grey" id="p-close" style="margin-top:14px">Close</button><div class="mute" id="p-ver" style="margin-top:12px;text-align:center"></div></dialog>
 <div id="cele"><div class="n" id="cele-n"></div><div id="cele-t" style="font-size:22px;margin-top:8px"></div><div style="margin-top:24px;opacity:.8">Tap to continue</div></div>
 
-<script src="profile.js?v=0.6.1"></script>
+<script src="profile.js?v=0.6.2"></script>
 <script>
-const BUILD = '0.6.1';
+const BUILD = '0.6.2';
 const DBG = [], dbg = m => { DBG.push(new Date().toTimeString().slice(0,8) + ' ' + m); if (DBG.length > 120) DBG.shift(); };
 const wurl = () => localStorage.getItem('url') || DEFAULT_URL;
 const $ = id => document.getElementById(id);
@@ -151,10 +152,18 @@ const status = t => $('status').textContent = t;
 
 async function api(route, body) {
   if (!LS.get('tok')) { $('gear').click(); throw new Error('Open Setup and enter the install token.'); }
-  const r = await fetch(wurl() + '/' + route, { method:'POST', headers:{ 'content-type':'application/json', 'x-install-token':LS.get('tok') }, body: JSON.stringify(body) });
-  const j = await r.json().catch(() => ({}));
-  if (!r.ok) throw new Error(j.error || ('HTTP ' + r.status));
-  return j;
+  let last;
+  for (let i = 0; i < 2; i++) {
+    let r;
+    try { r = await fetch(wurl() + '/' + route, { method:'POST', headers:{ 'content-type':'application/json', 'x-install-token':LS.get('tok') }, body: JSON.stringify(body) }); }
+    catch (e) { last = new Error('Network problem'); dbg('api network error ' + route); await sleep(700); continue; }
+    const j = await r.json().catch(() => ({}));
+    if (r.ok) return j;
+    last = new Error(j.error || ('HTTP ' + r.status));
+    if (r.status < 500) throw last;
+    dbg('api retry ' + route + ' ' + r.status); await sleep(700);
+  }
+  throw last;
 }
 
 /* ---------- transcript ---------- */
@@ -178,7 +187,8 @@ function setText(d, text, interim) {
 }
 $('log').addEventListener('click', async e => {
   const bubble = e.target.closest('.msg'); if (!bubble || !bubble.dataset.text) return;
-  const fl = e.target.closest('.flag'); if (fl) { if (bubble._fix) bubble._fix.hidden = !bubble._fix.hidden; return; }
+  const fl = e.target.closest('.flag'); if (fl && bubble._retryCheck) { bubble._retryCheck(); return; }
+  if (fl) { if (bubble._fix) bubble._fix.hidden = !bubble._fix.hidden; return; }
   if (e.target.closest('.tools')) { if (e.target.dataset.rate) { unlockVoice(); replay(bubble.dataset.text, parseFloat(e.target.dataset.rate)); } return; }
   const word = e.target.dataset.word;
   let box = bubble.querySelector('.en'); if (!box) { box = el('span', 'en'); bubble.insertBefore(box, bubble.querySelector('.tools')); }
@@ -266,7 +276,7 @@ async function replay(text, rate) {
 /* ---------- listening: tap Speak to start, tap Done to stop ---------- */
 function startListening() {
   if (!SR) { status('Speech recognition not available.'); return; }
-  stopVoice(); audioMode('auto'); tEnd = 0;
+  stopVoice(); audioMode('auto'); tEnd = 0; setRetry(null);
   state = 'listening'; setButtons(); status('Starting microphone...'); dbg('listen tap');
   const s = { bubble:null, carry:'', last:'', lastAt:0, done:false, audio:false, lastStart:0, tries:0 }; curS = s;
   runRec(s); watchdog(s);
@@ -331,17 +341,20 @@ async function checkSentence(bubble, text) {
     box.append(el('div', 'lbl', 'Say it like this'), el('div', 'fix', j.corrected || ms.map(m => m.correct).join(' … ')));
     ms.forEach(m => { const r = el('div', 'mis'); r.append(el('span', 'chip', Profile.LABELS[m.type] || m.type || 'Other'), el('span', 'said', m.said), document.createTextNode(' → '), el('span', 'fix', m.correct), el('div', 'why', m.why)); box.append(r); });
     bubble.insertBefore(box, bubble.querySelector('.tools')); bubble._fix = box;
-  } catch (err) { fl.remove(); dbg('check failed ' + err.message); }
+  } catch (err) { dbg('check failed ' + err.message); fl.className = 'flag wait'; fl.style.animation = 'none'; fl.textContent = '↻'; fl.setAttribute('aria-label', 'Retry check'); bubble._retryCheck = () => { fl.remove(); bubble._retryCheck = null; checkSentence(bubble, text); }; }
 }
 
-async function turn(text) {
-  state = 'thinking'; setButtons(); history.push({ role:'user', text }); P.spoken += (text.match(/\p{L}+/gu) || []).length; saveP(); status('Thinking...');
+let pendingRetry = null;
+function setRetry(fn) { pendingRetry = fn; $('retry').hidden = !fn; }
+$('retry').onclick = () => { const fn = pendingRetry; if (fn && state === 'ready') fn(); };
+async function turn(text, redo) {
+  setRetry(null); state = 'thinking'; setButtons(); if (!redo) { history.push({ role:'user', text }); P.spoken += (text.match(/\p{L}+/gu) || []).length; saveP(); } status('Thinking...');
   try {
     const j = await api('chat', chatBody());
     if (state !== 'thinking') return;
     tReply = performance.now(); history.push({ role:'app', text: j.reply });
     addMsg('app', j.reply); state = 'speaking'; setButtons(); await say(j.reply);
-  } catch (err) { status(err.message); state = 'ready'; setButtons(); return; }
+  } catch (err) { status('Could not get a reply (' + err.message.slice(0, 80) + '). Tap Retry to resend your answer.'); state = 'ready'; setButtons(); setRetry(() => turn(text, true)); return; }
   if (state === 'speaking') { state = 'ready'; setButtons(); }
 }
 function chatBody(extra) { return Object.assign({ history, dialect: $('dialect').value, rating: P.rating, focus, weak: Profile.weak(P) }, extra || {}); }
@@ -375,7 +388,7 @@ $('main').onclick = () => {
 };
 
 /* ---------- pause and review ---------- */
-function newConversation() { history = []; reviewedUpTo = 0; focus = ''; $('log').textContent = ''; setButtons(); status('Tap Start for a new conversation.'); }
+function newConversation() { setRetry(null); history = []; reviewedUpTo = 0; focus = ''; $('log').textContent = ''; setButtons(); status('Tap Start for a new conversation.'); }
 
 $('pause').onclick = async () => {
   state = 'idle'; if (curS) curS.done = true; try { rec && rec.abort(); } catch (e) {} stopVoice();
@@ -403,7 +416,7 @@ $('pause').onclick = async () => {
     panel.append(prog);
     const nb = el('button', 'btn grey', 'Start a new conversation'); nb.onclick = newConversation; panel.append(nb);
     if (res.up) celebrate(before, P.rating);
-  } catch (err) { panel.append(err.message); status('Review failed.'); }
+  } catch (err) { panel.append(err.message + ' '); const rb = el('button', 'btn', 'Retry review'); rb.onclick = () => { panel.remove(); $('pause').onclick(); }; panel.append(rb); status('Review failed. Tap Retry review.'); }
   $('log').scrollTop = $('log').scrollHeight;
 };
 

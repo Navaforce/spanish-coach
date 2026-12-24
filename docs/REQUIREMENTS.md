@@ -151,6 +151,7 @@ Living document. Add rows, never renumber. Change `Status` as work progresses.
 | X-16 | Worker URL is built in; install token is entered once (Keychain autofill offered) or arrives via a one-time link ending #t=TOKEN, which is stripped after use. Token is never committed | User | P0 | Built, needs iPhone check | Public repo, so the token cannot be baked in |
 | U-12 | Refresh button in the avatar menu pulls the latest app version without losing progress (backs up first, then reloads fresh files) | User | P0 | Built, needs iPhone check | Dec 24, build 0.5.2 |
 | U-13 | App voice is a Spanish studio voice (Cloudflare Workers AI Deepgram Aura 2, Gemini speech as backup) played through Web Audio, one sentence at a time with sentences generated in parallel; phone voice is the fallback and a Setup option. Replays are cached | User | P0 | Built, needs iPhone check | Dec 24, build 0.6.1: Safari speechSynthesis stayed silent in the Home Screen app; Gemini TTS hit free quota (429) and the audio element failed after the first play. About 1 s to first sound. Slow replay also lowers pitch slightly |
+| U-14 | When Gemini is busy or the network drops, nothing is lost: the Worker falls back through 5 models, the app retries once itself, and a Retry button resends my last answer (also retry for the correction check and the review) | User | P0 | Built, needs iPhone check | Dec 24, build 0.6.2: many high-demand errors, no way to resubmit |
 | R-10 | Each of my bubbles gets a red ! when my sentence has a mistake (green check if clean). Tap it to see what I said, the complete corrected sentence, and why | User | P0 | Built, needs iPhone check | Dec 24; Worker route /check runs per sentence in parallel with the reply |
 
 ## 10. Platform, data and cost (X)
@@ -210,3 +211,4 @@ Living document. Add rows, never renumber. Change `Status` as work progresses.
 | 2026-12-24 | Build 0.5.2: Refresh to latest version button in the avatar menu (U-12). |
 | 2026-12-24 | Build 0.6.0: Worker /tts route (Gemini speech, 24 kHz PCM) and an audio-element player replace speechSynthesis as the default voice (U-13, U-05). |
 | 2026-12-24 | Build 0.6.1: voice moved to Aura 2 Spanish via Workers AI + Web Audio with parallel per-sentence generation (faster, no Gemini quota); corrections ignore capitalization, punctuation and accent-only differences (R-10). |
+| 2026-12-24 | Build 0.6.2: Gemini model fallback chain in the Worker, automatic client retry, Retry buttons (U-14). |

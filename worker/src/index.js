@@ -19,21 +19,36 @@ function cors(env, req) {
   };
 }
 
+const FALLBACK_MODELS = ['gemini-3.1-flash-lite', 'gemini-2.5-flash-lite', 'gemini-flash-lite-latest', 'gemini-3.5-flash'];
+const BUSY = new Set([429, 500, 502, 503, 504]);
+
 async function gemini(env, { system, contents, json, maxTokens, temperature }) {
-  const model = env.GEMINI_MODEL || 'gemini-2.5-flash';
-  const generationConfig = { temperature: temperature ?? 0.8, maxOutputTokens: maxTokens || 300 };
-  if (json) generationConfig.responseMimeType = 'application/json';
-  if (model.includes('2.5-flash')) generationConfig.thinkingConfig = { thinkingBudget: 0 };
-  const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
-    method: 'POST',
-    headers: { 'content-type': 'application/json', 'x-goog-api-key': env.GEMINI_API_KEY },
-    body: JSON.stringify({ systemInstruction: { parts: [{ text: system }] }, contents, generationConfig })
-  });
-  if (!r.ok) throw new Error('Gemini ' + r.status + ': ' + (await r.text()).slice(0, 300));
-  const j = await r.json();
-  const text = (j.candidates?.[0]?.content?.parts || []).map(p => p.text || '').join('').trim();
-  if (!text) throw new Error('Empty reply from Gemini');
-  return text;
+  const models = [...new Set([env.GEMINI_MODEL || 'gemini-3.5-flash-lite', ...FALLBACK_MODELS])];
+  let last = '';
+  for (let i = 0; i < models.length; i++) {
+    const model = models[i];
+    const generationConfig = { temperature: temperature ?? 0.8, maxOutputTokens: maxTokens || 300 };
+    if (json) generationConfig.responseMimeType = 'application/json';
+    if (model.includes('2.5-flash')) generationConfig.thinkingConfig = { thinkingBudget: 0 };
+    for (let attempt = 0; attempt < (i === 0 ? 2 : 1); attempt++) {
+      const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', 'x-goog-api-key': env.GEMINI_API_KEY },
+        body: JSON.stringify({ systemInstruction: { parts: [{ text: system }] }, contents, generationConfig })
+      });
+      if (r.ok) {
+        const j = await r.json();
+        const text = (j.candidates?.[0]?.content?.parts || []).map(p => p.text || '').join('').trim();
+        if (text) return text;
+        last = model + ' empty reply';
+        break;
+      }
+      last = 'Gemini ' + model + ' ' + r.status + ': ' + (await r.text()).slice(0, 200);
+      if (!BUSY.has(r.status) && r.status !== 404) throw new Error(last);
+      if (attempt === 0 && i === 0 && BUSY.has(r.status)) await new Promise(res => setTimeout(res, 350));
+    }
+  }
+  throw new Error('All Gemini models are busy: ' + last);
 }
 
 function toContents(history, start) {
