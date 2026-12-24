@@ -100,9 +100,9 @@
 <dialog id="profile"><div id="p-body"></div><button class="btn grey" id="p-close" style="margin-top:14px">Close</button><div class="mute" id="p-ver" style="margin-top:12px;text-align:center"></div></dialog>
 <div id="cele"><div class="n" id="cele-n"></div><div id="cele-t" style="font-size:22px;margin-top:8px"></div><div style="margin-top:24px;opacity:.8">Tap to continue</div></div>
 
-<script src="profile.js?v=0.5.1"></script>
+<script src="profile.js?v=0.5.2"></script>
 <script>
-const BUILD = '0.5.1';
+const BUILD = '0.5.2';
 const DBG = [], dbg = m => { DBG.push(new Date().toTimeString().slice(0,8) + ' ' + m); if (DBG.length > 120) DBG.shift(); };
 const wurl = () => localStorage.getItem('url') || DEFAULT_URL;
 const $ = id => document.getElementById(id);
@@ -408,7 +408,15 @@ function openProfile() {
   b.append(el('h3', null, 'Backup'));
   const ex = el('button', 'btn small', 'Export'); ex.onclick = async () => { const txt = JSON.stringify(P); try { await navigator.clipboard.writeText(txt); status('Backup copied. Paste it into Notes.'); } catch (e) { prompt('Copy this backup:', txt); } };
   const im = el('button', 'btn small grey', 'Import'); im.style.marginLeft = '8px'; im.onclick = () => { const t = prompt('Paste a backup:'); if (!t) return; try { const o = JSON.parse(t); if (typeof o.rating !== 'number') throw 0; P = Profile.load(t); saveP(); renderAvatar(); openProfile(); } catch (e) { alert('That is not a valid backup.'); } };
-  b.append(ex, im); $('p-ver').textContent = 'Build ' + BUILD + ' · cloud backup ' + (lastBackup ? new Date(Number(lastBackup)).toLocaleString() : 'not saved yet');
+  b.append(ex, im);
+  b.append(el('h3', null, 'App version'));
+  const rf = el('button', 'btn', 'Refresh to latest version'); rf.onclick = async () => {
+    rf.disabled = true; rf.textContent = 'Saving and refreshing...';
+    try { await pushProfile(); await Promise.all([location.pathname, 'profile.js?v=' + BUILD, 'manifest.webmanifest'].map(u => fetch(u, { cache: 'reload' }))); } catch (e) {}
+    location.reload();
+  };
+  b.append(rf, el('div', 'mute', 'Your progress stays on this phone and is backed up first. Never delete the app to refresh it.'));
+  $('p-ver').textContent = 'Build ' + BUILD + ' · cloud backup ' + (lastBackup ? new Date(Number(lastBackup)).toLocaleString() : 'not saved yet');
   if (!$('profile').open) $('profile').showModal();
 }
 $('avatar').onclick = openProfile;
