@@ -95,6 +95,29 @@ const handlers = {
     return { saved: true };
   },
 
+  async tts(env, b) {
+    const text = String(b.text || '').slice(0, 500);
+    if (!text) throw new Error('No text');
+    const models = [b.model, env.TTS_MODEL, 'gemini-3.5-flash-preview-tts', 'gemini-2.5-flash-preview-tts', 'gemini-2.5-pro-preview-tts'].filter(Boolean);
+    let last = '';
+    for (const model of models) {
+      const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', 'x-goog-api-key': env.GEMINI_API_KEY },
+        body: JSON.stringify({
+          contents: [{ parts: [{ text: `Say in natural ${b.dialect === 'florida' ? 'Miami' : b.dialect === 'central' ? 'Central American' : 'Mexican'} Spanish, at a clear, unhurried pace: ${text}` }] }],
+          generationConfig: { responseModalities: ['AUDIO'], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: 'Kore' } } } }
+        })
+      });
+      if (!r.ok) { last = model + ' ' + r.status + ' ' + (await r.text()).slice(0, 160); continue; }
+      const j = await r.json();
+      const part = (j.candidates?.[0]?.content?.parts || []).find(p => p.inlineData);
+      if (part) return { pcm: part.inlineData.data, mime: part.inlineData.mimeType, model };
+      last = model + ' no audio';
+    }
+    throw new Error('TTS unavailable: ' + last);
+  },
+
   async translate(env, b) {
     const word = b.word ? String(b.word).slice(0, 60) : null;
     const sentence = String(b.sentence || '').slice(0, 500);

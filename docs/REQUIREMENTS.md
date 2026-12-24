@@ -150,6 +150,7 @@ Living document. Add rows, never renumber. Change `Status` as work progresses.
 | X-15 | Progress is backed up automatically to the Worker (Cloudflare KV) after every save and restored on a fresh install. Never overwrites a higher stored rating; keeps one previous copy | User | P0 | Built, needs iPhone check | Dec 24: deleting and re-adding the Home Screen app wiped local storage; no backup existed. Never ask the user to delete the app again |
 | X-16 | Worker URL is built in; install token is entered once (Keychain autofill offered) or arrives via a one-time link ending #t=TOKEN, which is stripped after use. Token is never committed | User | P0 | Built, needs iPhone check | Public repo, so the token cannot be baked in |
 | U-12 | Refresh button in the avatar menu pulls the latest app version without losing progress (backs up first, then reloads fresh files) | User | P0 | Built, needs iPhone check | Dec 24, build 0.5.2 |
+| U-13 | App voice is a Gemini studio voice played through a normal audio element unlocked in the tap (phone voice is the fallback and a Setup option). Replays are cached | User | P0 | Built, needs iPhone check | Dec 24, build 0.6.0: Safari speechSynthesis stayed silent in the Home Screen app. Costs about 1.5 to 4 s per new reply |
 | R-10 | Each of my bubbles gets a red ! when my sentence has a mistake (green check if clean). Tap it to see what I said, the complete corrected sentence, and why | User | P0 | Built, needs iPhone check | Dec 24; Worker route /check runs per sentence in parallel with the reply |
 
 ## 10. Platform, data and cost (X)
@@ -207,3 +208,4 @@ Living document. Add rows, never renumber. Change `Status` as work progresses.
 | 2026-12-24 | Build 0.5.0: per-sentence red ! correction on bubbles (R-10, Worker /check); speech starts synchronously in the tap and keeps a reference to the utterance (Safari drops it otherwise) and reports voice errors (U-05); mic uses audio session auto, retries twice if it does not open in 1.5 s; event log in Setup; new icon (U-10); Latin restyle (U-11). |
 | 2026-12-24 | Build 0.5.1: cloud backup and restore (X-15), built-in Worker URL and token link (X-16). Previous local data was lost when the Home Screen app was deleted at my instruction; nothing had been backed up. |
 | 2026-12-24 | Build 0.5.2: Refresh to latest version button in the avatar menu (U-12). |
+| 2026-12-24 | Build 0.6.0: Worker /tts route (Gemini speech, 24 kHz PCM) and an audio-element player replace speechSynthesis as the default voice (U-13, U-05). |

@@ -92,6 +92,7 @@
   <strong>Setup (stored only on this phone)</strong>
   <label>Worker URL<input id="s-url" placeholder="https://spanish-coach-proxy.xxx.workers.dev" autocapitalize="off" autocorrect="off"></label>
   <input type="text" name="username" value="spanish-coach" autocomplete="username" hidden>
+  <label>Voice<select id="s-voice" style="width:100%;font:inherit;padding:10px;margin:6px 0 12px;border-radius:12px"><option value="studio">Studio voice (Gemini, clearer, about 2 s slower)</option><option value="phone">Phone voice (instant, can be silent on iPhone)</option></select></label>
   <label>Install token<input id="s-tok" name="token" type="password" autocomplete="current-password" autocapitalize="off" autocorrect="off"></label>
   <button class="btn" id="s-save">Save</button> <button class="btn grey" id="s-close">Close</button>
   <div class="mute" style="margin-top:12px">Recent events (send me this if something misbehaves)</div><pre id="dbg"></pre>
@@ -100,9 +101,9 @@
 <dialog id="profile"><div id="p-body"></div><button class="btn grey" id="p-close" style="margin-top:14px">Close</button><div class="mute" id="p-ver" style="margin-top:12px;text-align:center"></div></dialog>
 <div id="cele"><div class="n" id="cele-n"></div><div id="cele-t" style="font-size:22px;margin-top:8px"></div><div style="margin-top:24px;opacity:.8">Tap to continue</div></div>
 
-<script src="profile.js?v=0.5.2"></script>
+<script src="profile.js?v=0.6.0"></script>
 <script>
-const BUILD = '0.5.2';
+const BUILD = '0.6.0';
 const DBG = [], dbg = m => { DBG.push(new Date().toTimeString().slice(0,8) + ' ' + m); if (DBG.length > 120) DBG.shift(); };
 const wurl = () => localStorage.getItem('url') || DEFAULT_URL;
 const $ = id => document.getElementById(id);
@@ -142,9 +143,9 @@ renderAvatar();
 
 $('dialect').value = LS.get('dialect') || 'mexico';
 $('dialect').onchange = () => LS.set('dialect', $('dialect').value);
-$('gear').onclick = () => { $('dbg').textContent = DBG.slice(-40).join('\n'); $('s-url').value = wurl(); $('s-tok').value = LS.get('tok'); $('setup').showModal(); };
+$('gear').onclick = () => { $('dbg').textContent = DBG.slice(-40).join('\n'); $('s-url').value = wurl(); $('s-tok').value = LS.get('tok'); $('s-voice').value = voiceMode(); $('setup').showModal(); };
 $('s-close').onclick = () => $('setup').close();
-$('s-save').onclick = () => { LS.set('url', ($('s-url').value.trim() || DEFAULT_URL).replace(/\/$/,'')); LS.set('tok', $('s-tok').value.trim()); $('setup').close(); pullProfile(); };
+$('s-save').onclick = () => { LS.set('url', ($('s-url').value.trim() || DEFAULT_URL).replace(/\/$/,'')); LS.set('tok', $('s-tok').value.trim()); LS.set('voice', $('s-voice').value); $('setup').close(); pullProfile(); };
 
 const status = t => $('status').textContent = t;
 
@@ -178,7 +179,7 @@ function setText(d, text, interim) {
 $('log').addEventListener('click', async e => {
   const bubble = e.target.closest('.msg'); if (!bubble || !bubble.dataset.text) return;
   const fl = e.target.closest('.flag'); if (fl) { if (bubble._fix) bubble._fix.hidden = !bubble._fix.hidden; return; }
-  if (e.target.closest('.tools')) { if (e.target.dataset.rate) replay(bubble.dataset.text, parseFloat(e.target.dataset.rate)); return; }
+  if (e.target.closest('.tools')) { if (e.target.dataset.rate) { unlockVoice(); replay(bubble.dataset.text, parseFloat(e.target.dataset.rate)); } return; }
   const word = e.target.dataset.word;
   let box = bubble.querySelector('.en'); if (!box) { box = el('span', 'en'); bubble.insertBefore(box, bubble.querySelector('.tools')); }
   box.textContent = '...';
@@ -210,12 +211,48 @@ function speak(text, rate) {
     speechSynthesis.speak(u);
   });
 }
-function say(text, rate) {
+function phoneSay(text, rate) {
   audioMode('playback');
   if (speechSynthesis.speaking || speechSynthesis.pending) { speechSynthesis.cancel(); return sleep(150).then(() => speak(text, rate)); }
   return speak(text, rate);
 }
-function unlockVoice() { try { const u = new SpeechSynthesisUtterance(' '); u.volume = 0; speechSynthesis.speak(u); dbg('voice unlocked'); } catch (e) {} }
+const voiceEl = new Audio(); voiceEl.setAttribute('playsinline', '');
+const SILENT = 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAESsAABErAAABAAgAZGF0YQAAAAA=';
+const audioCache = new Map(); let sayId = 0;
+const voiceMode = () => LS.get('voice') || 'studio';
+function stopVoice() { sayId++; try { voiceEl.pause(); } catch (e) {} try { speechSynthesis.cancel(); } catch (e) {} }
+function wavUrl(b64) {
+  const bin = atob(b64), n = bin.length, buf = new ArrayBuffer(44 + n), v = new DataView(buf), w = (o, t) => { for (let i = 0; i < t.length; i++) v.setUint8(o + i, t.charCodeAt(i)); };
+  w(0, 'RIFF'); v.setUint32(4, 36 + n, true); w(8, 'WAVEfmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true); v.setUint32(24, 24000, true); v.setUint32(28, 48000, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true); w(36, 'data'); v.setUint32(40, n, true);
+  const u8 = new Uint8Array(buf); for (let i = 0; i < n; i++) u8[44 + i] = bin.charCodeAt(i);
+  return URL.createObjectURL(new Blob([buf], { type: 'audio/wav' }));
+}
+async function getVoiceUrl(text) {
+  const k = $('dialect').value + '|' + text; if (audioCache.has(k)) return audioCache.get(k);
+  const j = await api('tts', { text, dialect: $('dialect').value }); const url = wavUrl(j.pcm);
+  audioCache.set(k, url); if (audioCache.size > 40) audioCache.delete(audioCache.keys().next().value); return url;
+}
+function playUrl(url, rate) {
+  return new Promise(res => {
+    voiceEl.onended = () => { dbg('voice end'); res(); };
+    voiceEl.onerror = () => { dbg('voice element error'); status('Sound error. Check volume and the silent switch.'); res(); };
+    voiceEl.onplaying = () => { dbg('voice playing'); status(''); };
+    voiceEl.src = url; voiceEl.defaultPlaybackRate = rate; voiceEl.playbackRate = rate;
+    voiceEl.play().catch(e => { dbg('voice play blocked ' + e.name); status('Sound was blocked. Tap Play again.'); res(); });
+  });
+}
+async function say(text, rate) {
+  if (voiceMode() === 'studio') {
+    const id = ++sayId; audioMode('playback');
+    try {
+      status('Preparing voice...'); const url = await getVoiceUrl(text);
+      if (id !== sayId) return;
+      await playUrl(url, (rate || 0.95) < 0.8 ? 0.7 : 1); return;
+    } catch (e) { dbg('studio voice failed ' + e.message); if (id !== sayId) return; status('Studio voice unavailable, using the phone voice.'); }
+  }
+  return phoneSay(text, rate);
+}
+function unlockVoice() { try { voiceEl.src = SILENT; voiceEl.play().catch(() => {}); } catch (e) {} try { const u = new SpeechSynthesisUtterance(' '); u.volume = 0; speechSynthesis.speak(u); dbg('voice unlocked'); } catch (e) {} }
 document.addEventListener('pointerdown', unlockVoice, { once: true });
 async function replay(text, rate) {
   if (state === 'listening' || state === 'thinking') { status('Tap Done first, then play.'); return; }
@@ -227,7 +264,7 @@ async function replay(text, rate) {
 /* ---------- listening: tap Speak to start, tap Done to stop ---------- */
 function startListening() {
   if (!SR) { status('Speech recognition not available.'); return; }
-  speechSynthesis.cancel(); audioMode('auto'); tEnd = 0;
+  stopVoice(); audioMode('auto'); tEnd = 0;
   state = 'listening'; setButtons(); status('Starting microphone...'); dbg('listen tap');
   const s = { bubble:null, carry:'', last:'', lastAt:0, done:false, audio:false, lastStart:0, tries:0 }; curS = s;
   runRec(s); watchdog(s);
@@ -337,7 +374,7 @@ $('main').onclick = () => {
 function newConversation() { history = []; reviewedUpTo = 0; focus = ''; $('log').textContent = ''; setButtons(); status('Tap Start for a new conversation.'); }
 
 $('pause').onclick = async () => {
-  state = 'idle'; if (curS) curS.done = true; try { rec && rec.abort(); } catch (e) {} speechSynthesis.cancel();
+  state = 'idle'; if (curS) curS.done = true; try { rec && rec.abort(); } catch (e) {} stopVoice();
   if (wake) { wake.release().catch(()=>{}); wake = null; }
   if (sessionStart) { P.minutes += (Date.now() - sessionStart) / 60000; sessionStart = 0; saveP(); }
   setButtons();
