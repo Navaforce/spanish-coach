@@ -28,7 +28,7 @@ Living document. Add rows, never renumber. Change `Status` as work progresses.
 | C-01 | Tap Start; the app speaks Spanish, I speak Spanish, it understands me and replies in real time, hands-free | User | P0 | Proposed | Core loop |
 | C-02 | Latency from end of my speech to start of reply audio: under 1.2 s typical, under 2 s worst case | Added | P0 | Proposed | Natural turn-taking is what makes it feel like a conversation |
 | C-03 | Barge-in: I can interrupt the app mid-sentence and it stops and listens | Added | P0 | Proposed | |
-| C-04 | Pause-tolerant turn detection (learners think mid-sentence). Adjustable silence threshold, push-to-talk fallback | Added | P0 | Proposed | Default about 1.5 s |
+| C-04 | Pause-tolerant turn detection (learners think mid-sentence). Adjustable silence threshold, push-to-talk fallback | Added | P0 | In progress | Safari ended turns after about 1 s (found Dec 24). Now the app waits its own silence timer, default 2 s, set in Setup |
 | C-05 | App speech adapts to my rating: vocabulary, grammar, speed. "Más despacio" and "otra vez" voice commands work | Added | P0 | Proposed | |
 | C-06 | Rescue help: saying "no sé decir..." or tapping Help gives me the Spanish phrase to repeat | Added | P0 | Proposed | |
 | C-07 | Mixed-language tolerance: an English word mid-sentence is understood, the Spanish word is supplied, and the conversation continues | Added | P0 | Proposed | |
@@ -191,6 +191,7 @@ Living document. Add rows, never renumber. Change `Status` as work progresses.
 |---|---|
 | 2026-12-23 | Created. 11 user requirements captured, the rest proposed. |
 | 2026-12-23 | iPhone device check in Safari: mic, recording (AAC), es-MX voice Paulina and browser recognition all work; audio playback must be unlocked in the tap (U-05); recognizer confidence unusable (T-07, X-04). |
+| 2026-12-24 | Fixed early replies: own silence timer (default 2 s, adjustable) instead of Safari's end-of-speech (C-04). |
 | 2026-12-24 | Decided free-first pipeline (X-03, X-06). Added worker/ (Cloudflare proxy for Gemini) and conversation page v0.1; device check moved to check.html. |
 | 2026-12-23 | Home Screen install, mic, recording and playback verified on iPhone 16 Pro Max (U-02, U-03). |
 | 2026-12-23 | Answered Q1, Q2, Q3, Q5. Approved L-02, X-06 ($20/month cap), X-13 (public repo). Added X-14 (proxy abuse protection). |

@@ -62,6 +62,7 @@
   <strong>Setup (stored only on this phone)</strong>
   <label>Worker URL<input id="s-url" placeholder="https://spanish-coach-proxy.xxx.workers.dev" autocapitalize="off" autocorrect="off"></label>
   <label>Install token<input id="s-tok" type="password" autocapitalize="off" autocorrect="off"></label>
+  <label>Wait after I stop talking (seconds, 1 to 4)<input id="s-hold" type="number" min="1" max="4" step="0.5" inputmode="decimal"></label>
   <button id="s-save">Save</button> <button id="s-close" style="background:#888">Close</button>
 </dialog>
 
@@ -75,9 +76,9 @@ let history = [], state = 'idle', rec = null, wake = null, tEnd = 0, tReply = 0;
 
 $('dialect').value = LS.get('dialect') || 'mexico';
 $('dialect').onchange = () => LS.set('dialect', $('dialect').value);
-$('gear').onclick = () => { $('s-url').value = LS.get('url'); $('s-tok').value = LS.get('tok'); $('setup').showModal(); };
+$('gear').onclick = () => { $('s-url').value = LS.get('url'); $('s-tok').value = LS.get('tok'); $('s-hold').value = LS.get('hold') || 2; $('setup').showModal(); };
 $('s-close').onclick = () => $('setup').close();
-$('s-save').onclick = () => { LS.set('url', $('s-url').value.trim().replace(/\/$/,'')); LS.set('tok', $('s-tok').value.trim()); $('setup').close(); };
+$('s-save').onclick = () => { LS.set('url', $('s-url').value.trim().replace(/\/$/,'')); LS.set('tok', $('s-tok').value.trim()); LS.set('hold', Math.min(4, Math.max(1, parseFloat($('s-hold').value) || 2))); $('setup').close(); };
 
 const status = t => $('status').textContent = t;
 
@@ -129,22 +130,38 @@ function speak(text) {
   });
 }
 
-function listen() {
+const holdMs = () => (parseFloat(LS.get('hold')) || 2) * 1000;
+let curS = null;
+function listen(keep) {
   if (state !== 'listening') return;
   if (!SR) { status('Speech recognition not available.'); return; }
-  rec = new SR(); rec.lang = LANG[$('dialect').value]; rec.interimResults = true; rec.continuous = false;
-  let bubble = null, finalText = '', got = false;
+  const s = keep || { bubble:null, carry:'', last:'', lastAt:0, timer:null, done:false };
+  curS = s;
+  rec = new SR(); rec.lang = LANG[$('dialect').value]; rec.interimResults = true; rec.continuous = true;
   rec.onresult = e => {
-    const a = e.results[e.results.length - 1], t = a[0].transcript.trim(); if (!t) return;
-    if (!bubble) bubble = addMsg('me', '');
-    if (a.isFinal) { got = true; finalText = t; tEnd = performance.now(); setText(bubble, t); } else setText(bubble, t, true);
+    let t = ''; for (let i = 0; i < e.results.length; i++) t += e.results[i][0].transcript + ' ';
+    t = t.trim(); if (!t) return;
+    s.last = t; s.lastAt = performance.now();
+    if (!s.bubble) s.bubble = addMsg('me', '');
+    setText(s.bubble, (s.carry + ' ' + t).trim(), true);
+    clearTimeout(s.timer); s.timer = setTimeout(() => finish(s), holdMs());
+    status('Listening... I reply after ' + (holdMs() / 1000) + ' s of silence');
   };
   rec.onerror = e => { if (e.error === 'not-allowed' || e.error === 'service-not-allowed') { status('Microphone blocked. Check Settings.'); state = 'idle'; setButtons(); } };
   rec.onend = () => {
-    if (state !== 'listening') return;
-    if (got && finalText) turn(finalText); else { if (bubble && !got) bubble.remove(); setTimeout(listen, 250); }
+    if (state !== 'listening' || s.done) return;
+    s.carry = (s.carry + ' ' + s.last).trim(); s.last = '';
+    setTimeout(() => listen(s), 150);
   };
-  status('Listening...'); try { rec.start(); } catch (e) { setTimeout(listen, 400); }
+  status('Listening...'); try { rec.start(); } catch (e) { setTimeout(() => listen(s), 400); }
+}
+function finish(s) {
+  if (s.done || state !== 'listening') return;
+  s.done = true; clearTimeout(s.timer);
+  const text = (s.carry + ' ' + s.last).trim();
+  try { rec.stop(); } catch (e) {}
+  if (!text) { s.done = false; return; }
+  tEnd = s.lastAt; setText(s.bubble, text); turn(text);
 }
 
 async function turn(text) {
@@ -173,7 +190,7 @@ $('start').onclick = async () => {
 };
 
 $('pause').onclick = async () => {
-  state = 'idle'; try { rec && rec.abort(); } catch (e) {} speechSynthesis.cancel(); if (wake) { wake.release().catch(()=>{}); wake = null; }
+  state = 'idle'; if (curS) { clearTimeout(curS.timer); curS.done = true; } try { rec && rec.abort(); } catch (e) {} speechSynthesis.cancel(); if (wake) { wake.release().catch(()=>{}); wake = null; }
   setButtons();
   if (!history.some(m => m.role === 'user')) { status('Paused.'); return; }
   status('Reviewing your Spanish...');
