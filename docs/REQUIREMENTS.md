@@ -145,6 +145,9 @@ Living document. Add rows, never renumber. Change `Status` as work progresses.
 | U-07 | App shell and past reviews work offline; conversation needs a connection | Added | P1 | Proposed | |
 | U-08 | Usage meter: minutes and estimated cost this week | Added | P1 | Proposed | Links X-09 |
 | U-09 | Dark mode, scalable text, VoiceOver labels | Added | P2 | Proposed | |
+| U-10 | Unique Latin-style app icon (sun rays, speech bubble, serape stripe) | User | P1 | Built, needs iPhone check | Dec 24; delete the Home Screen app and re-add it to see the new icon |
+| U-11 | Latin look: papel picado banner, serape stripe, warm palette, rounded fun type, red/pink/marigold accents | User | P1 | Built, needs iPhone check | Dec 24, build 0.5.0 |
+| R-10 | Each of my bubbles gets a red ! when my sentence has a mistake (green check if clean). Tap it to see what I said, the complete corrected sentence, and why | User | P0 | Built, needs iPhone check | Dec 24; Worker route /check runs per sentence in parallel with the reply |
 
 ## 10. Platform, data and cost (X)
 
@@ -198,3 +201,4 @@ Living document. Add rows, never renumber. Change `Status` as work progresses.
 | 2026-12-23 | Home Screen install, mic, recording and playback verified on iPhone 16 Pro Max (U-02, U-03). |
 | 2026-12-23 | Answered Q1, Q2, Q3, Q5. Approved L-02, X-06 ($20/month cap), X-13 (public repo). Added X-14 (proxy abuse protection). |
 | 2026-12-24 | Build 0.4.0: single Start/Speak/Done button, no auto-listen, silence timer removed (C-04 changed); audio session switching and no-sound warning (U-05); build number shown under Close in the avatar menu. |
+| 2026-12-24 | Build 0.5.0: per-sentence red ! correction on bubbles (R-10, Worker /check); speech starts synchronously in the tap and keeps a reference to the utterance (Safari drops it otherwise) and reports voice errors (U-05); mic uses audio session auto, retries twice if it does not open in 1.5 s; event log in Setup; new icon (U-10); Latin restyle (U-11). |

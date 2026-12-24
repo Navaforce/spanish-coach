@@ -66,6 +66,15 @@ const handlers = {
     return { reply };
   },
 
+  async check(env, b) {
+    const sentence = String(b.sentence || '').slice(0, 400);
+    const prev = String(b.prev || '').slice(0, 300);
+    const system = `You are a Spanish teacher checking ONE sentence an English-speaking learner just said aloud (level ${b.rating || 47.5} on the Duolingo Spanish score). Dialect target: ${DIALECTS[b.dialect] || DIALECTS.mexico}. The sentence comes from speech recognition, so ignore missing punctuation, capitalization and accent marks unless the wrong accent changes the meaning. Regional slang that is correct for the dialect is fine. Reply with JSON only.`;
+    const ask = `${prev ? 'The partner had just said: "' + prev + '"\n' : ''}Learner said: "${sentence}"\n\nJSON: {"ok":true or false,"corrected":"the complete corrected sentence, or the same sentence if ok","mistakes":[{"said":"exact words the learner said","correct":"the corrected words","why":"one or two sentences in English explaining the rule","type":"tense|agreement|ser-estar|por-para|subjunctive|preposition|word-choice|false-friend|register|other"}]}. Set ok to true and mistakes to [] when the sentence is acceptable. Do not flag style preferences.`;
+    const out = await gemini(env, { system, contents: [{ role: 'user', parts: [{ text: ask }] }], json: true, maxTokens: 600, temperature: 0.1 });
+    return JSON.parse(out);
+  },
+
   async translate(env, b) {
     const word = b.word ? String(b.word).slice(0, 60) : null;
     const sentence = String(b.sentence || '').slice(0, 500);
