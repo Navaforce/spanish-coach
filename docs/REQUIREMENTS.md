@@ -137,10 +137,10 @@ Living document. Add rows, never renumber. Change `Status` as work progresses.
 | ID | Requirement | Source | Pri | Status | Notes |
 |---|---|---|---|---|---|
 | U-01 | Mobile-first, one-hand use, large mic and pause buttons, portrait | Added | P0 | Proposed | |
-| U-02 | Installable from Safari with Add to Home Screen (manifest, icons, standalone mode) | User | P0 | Proposed | |
-| U-03 | Microphone permission works and persists in Home Screen mode on iPhone | Added | P0 | Proposed | Test on device early |
+| U-02 | Installable from Safari with Add to Home Screen (manifest, icons, standalone mode) | User | P0 | Verified on iPhone | Dec 23 |
+| U-03 | Microphone permission works and persists in Home Screen mode on iPhone | Added | P0 | Verified on iPhone | Mic and recording work in Home Screen app (Dec 23). Re-prompt behavior across launches still to watch |
 | U-04 | Screen stays awake during a conversation | Added | P0 | Proposed | Wake Lock |
-| U-05 | Audio plays on speaker or AirPods even with the silent switch on. The audio player is unlocked inside the first tap, because iOS blocks audio started later | Added | P0 | Proposed | Playback block confirmed on device Dec 23 |
+| U-05 | Audio plays on speaker or AirPods even with the silent switch on. The audio player is unlocked inside the first tap, because iOS blocks audio started later | Added | P0 | Proposed | Playback block confirmed Dec 23; unlock fix in 0.0.2 plays back in Home Screen app |
 | U-06 | Settings: dialect, speaking speed, correction style, transcript on/off, voice, silence threshold | Added | P1 | Proposed | |
 | U-07 | App shell and past reviews work offline; conversation needs a connection | Added | P1 | Proposed | |
 | U-08 | Usage meter: minutes and estimated cost this week | Added | P1 | Proposed | Links X-09 |
@@ -191,4 +191,5 @@ Living document. Add rows, never renumber. Change `Status` as work progresses.
 |---|---|
 | 2026-12-23 | Created. 11 user requirements captured, the rest proposed. |
 | 2026-12-23 | iPhone device check in Safari: mic, recording (AAC), es-MX voice Paulina and browser recognition all work; audio playback must be unlocked in the tap (U-05); recognizer confidence unusable (T-07, X-04). |
+| 2026-12-23 | Home Screen install, mic, recording and playback verified on iPhone 16 Pro Max (U-02, U-03). |
 | 2026-12-23 | Answered Q1, Q2, Q3, Q5. Approved L-02, X-06 ($20/month cap), X-13 (public repo). Added X-14 (proxy abuse protection). |
