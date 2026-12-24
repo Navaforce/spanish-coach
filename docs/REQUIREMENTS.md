@@ -48,7 +48,7 @@ Living document. Add rows, never renumber. Change `Status` as work progresses.
 | T-04 | Transcript shows what I actually said, not an auto-corrected version | Added | P0 | Proposed | Required for accurate corrections |
 | T-05 | Tap any word or sentence to hear it again, normal or slow | Added | P0 | Proposed | |
 | T-06 | One-tap "save word" from the word popover into my review deck | Added | P1 | Proposed | Feeds M-01 |
-| T-07 | Low-confidence words in my speech are highlighted as possible pronunciation issues | Added | P1 | Proposed | Links to P-01 |
+| T-07 | Low-confidence words in my speech are highlighted as possible pronunciation issues | Added | P1 | Proposed | Links to P-01. Safari's recognizer always reports confidence 1.00, so this needs a cloud service |
 | T-08 | Toggle to hide the transcript (listening-only mode) to train my ear | Added | P1 | Proposed | |
 | T-09 | Past transcripts saved, searchable, and re-readable with the same tap-to-translate | Added | P1 | Proposed | |
 
@@ -140,7 +140,7 @@ Living document. Add rows, never renumber. Change `Status` as work progresses.
 | U-02 | Installable from Safari with Add to Home Screen (manifest, icons, standalone mode) | User | P0 | Proposed | |
 | U-03 | Microphone permission works and persists in Home Screen mode on iPhone | Added | P0 | Proposed | Test on device early |
 | U-04 | Screen stays awake during a conversation | Added | P0 | Proposed | Wake Lock |
-| U-05 | Audio plays on speaker or AirPods even with the silent switch on | Added | P0 | Proposed | |
+| U-05 | Audio plays on speaker or AirPods even with the silent switch on. The audio player is unlocked inside the first tap, because iOS blocks audio started later | Added | P0 | Proposed | Playback block confirmed on device Dec 23 |
 | U-06 | Settings: dialect, speaking speed, correction style, transcript on/off, voice, silence threshold | Added | P1 | Proposed | |
 | U-07 | App shell and past reviews work offline; conversation needs a connection | Added | P1 | Proposed | |
 | U-08 | Usage meter: minutes and estimated cost this week | Added | P1 | Proposed | Links X-09 |
@@ -153,7 +153,7 @@ Living document. Add rows, never renumber. Change `Status` as work progresses.
 | X-01 | Front end served from GitHub Pages over HTTPS | User | P0 | Proposed | |
 | X-02 | No API keys in the page. A thin proxy holds keys and issues short-lived tokens | Added | P0 | Proposed | |
 | X-03 | Choose the speech pipeline by spike test on my iPhone: speech-to-speech model versus speech-to-text, LLM, text-to-speech chain | Added | P0 | Proposed | Decide on latency, Spanish quality, cost |
-| X-04 | Do not rely on Safari's built-in speech recognition alone | Added | P0 | Proposed | |
+| X-04 | Do not rely on Safari's built-in speech recognition alone | Added | P0 | Proposed | On-device test Dec 23: it works in es-MX and transcribes well, but gives no usable confidence. Fine as a free fallback |
 | X-05 | Capture my audio per turn on the phone for later pronunciation scoring and replay | Added | P0 | Proposed | |
 | X-06 | Hard monthly cap of $20 (about $0.65 per day), plus per-session cap, enforced in the proxy with an automatic stop and a warning at 80% | Added | P0 | Approved | Budget set by you. Cost per hour decides pipeline in X-03 |
 | X-07 | Progress data stored locally, with JSON export and optional cloud backup | Added | P1 | Proposed | Supabase is already used in the workout tracker |
@@ -190,4 +190,5 @@ Living document. Add rows, never renumber. Change `Status` as work progresses.
 | Date | Change |
 |---|---|
 | 2026-12-23 | Created. 11 user requirements captured, the rest proposed. |
+| 2026-12-23 | iPhone device check in Safari: mic, recording (AAC), es-MX voice Paulina and browser recognition all work; audio playback must be unlocked in the tap (U-05); recognizer confidence unusable (T-07, X-04). |
 | 2026-12-23 | Answered Q1, Q2, Q3, Q5. Approved L-02, X-06 ($20/month cap), X-13 (public repo). Added X-14 (proxy abuse protection). |
