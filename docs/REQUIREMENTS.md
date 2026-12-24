@@ -25,16 +25,16 @@ Living document. Add rows, never renumber. Change `Status` as work progresses.
 
 | ID | Requirement | Source | Pri | Status | Notes |
 |---|---|---|---|---|---|
-| C-01 | Tap Start; the app speaks Spanish, I speak Spanish, it understands me and replies in real time, hands-free | User | P0 | Proposed | Core loop |
-| C-02 | Latency from end of my speech to start of reply audio: under 1.2 s typical, under 2 s worst case | Added | P0 | Proposed | Natural turn-taking is what makes it feel like a conversation |
+| C-01 | Tap Start; the app speaks Spanish, I speak Spanish, it understands me and replies in real time, hands-free | User | P0 | Built, needs iPhone check | Core loop |
+| C-02 | Latency from end of my speech to start of reply audio: under 1.2 s typical, under 2 s worst case | Added | P0 | Partly built | Worker replies in about 1 s; total with Safari recognition and voice still to measure on iPhone |
 | C-03 | Barge-in: I can interrupt the app mid-sentence and it stops and listens | Added | P0 | Proposed | |
-| C-04 | Turn ends when I tap Done speaking (default). Optional auto-reply after a silence timer, off by default, set in Setup | User | P0 | In progress | You chose a button Dec 24 because Safari's own end-of-speech cut you off after about 1 s |
-| C-05 | App speech adapts to my rating: vocabulary, grammar, speed. "Más despacio" and "otra vez" voice commands work | Added | P0 | Proposed | |
-| C-06 | Rescue help: saying "no sé decir..." or tapping Help gives me the Spanish phrase to repeat | Added | P0 | Proposed | |
-| C-07 | Mixed-language tolerance: an English word mid-sentence is understood, the Spanish word is supplied, and the conversation continues | Added | P0 | Proposed | |
-| C-08 | App keeps me talking most of the time: short replies, follow-up questions | Added | P0 | Proposed | Target: I speak 60%+ of the time |
-| C-09 | Pause button stops the conversation and can resume it later with context | User | P0 | Proposed | Pause triggers R-01 |
-| C-10 | Recasting: the app naturally rephrases my error correctly in its next reply, without stopping the flow | Added | P1 | Proposed | Full correction waits for the pause |
+| C-04 | Turn ends when I tap Done speaking (default). Optional auto-reply after a silence timer, off by default, set in Setup | User | P0 | Built, needs iPhone check | You chose a button Dec 24 because Safari's own end-of-speech cut you off after about 1 s |
+| C-05 | App speech adapts to my rating: vocabulary, grammar, speed. "Más despacio" and "otra vez" voice commands work | Added | P0 | Partly built | Rating and weak words go into every chat prompt; no spoken 'más despacio' command yet |
+| C-06 | Rescue help: saying "no sé decir..." or tapping Help gives me the Spanish phrase to repeat | Added | P0 | Built, needs iPhone check | |
+| C-07 | Mixed-language tolerance: an English word mid-sentence is understood, the Spanish word is supplied, and the conversation continues | Added | P0 | Built, needs iPhone check | |
+| C-08 | App keeps me talking most of the time: short replies, follow-up questions | Added | P0 | Built, needs iPhone check | Target: I speak 60%+ of the time |
+| C-09 | Pause button stops the conversation and can resume it later with context | User | P0 | Built, needs iPhone check | Pause triggers R-01 |
+| C-10 | Recasting: the app naturally rephrases my error correctly in its next reply, without stopping the flow | Added | P1 | Built, needs iPhone check | Full correction waits for the pause |
 | C-11 | Choose a scenario or free chat before starting | Added | P1 | Proposed | See M-04 |
 | C-12 | Handles AirPods, speaker, phone calls and app switching without breaking the session | Added | P1 | Proposed | |
 
@@ -42,11 +42,11 @@ Living document. Add rows, never renumber. Change `Status` as work progresses.
 
 | ID | Requirement | Source | Pri | Status | Notes |
 |---|---|---|---|---|---|
-| T-01 | Everything the app says and I say is transcribed in Spanish in real time | User | P0 | Proposed | |
-| T-02 | Tap any word for its English meaning in context, with base form and part of speech | User | P0 | Proposed | Context meaning, not dictionary order |
-| T-03 | Tap a sentence for the full English translation | User | P0 | Proposed | |
-| T-04 | Transcript shows what I actually said, not an auto-corrected version | Added | P0 | Proposed | Required for accurate corrections |
-| T-05 | Tap any word or sentence to hear it again, normal or slow | Added | P0 | Proposed | |
+| T-01 | Everything the app says and I say is transcribed in Spanish in real time | User | P0 | Built, needs iPhone check | |
+| T-02 | Tap any word for its English meaning in context, with base form and part of speech | User | P0 | Built, needs iPhone check | Context meaning, not dictionary order |
+| T-03 | Tap a sentence for the full English translation | User | P0 | Built, needs iPhone check | |
+| T-04 | Transcript shows what I actually said, not an auto-corrected version | Added | P0 | Built, needs iPhone check | Required for accurate corrections |
+| T-05 | Tap any word or sentence to hear it again, normal or slow | Added | P0 | Built, needs iPhone check | |
 | T-06 | One-tap "save word" from the word popover into my review deck | Added | P1 | Proposed | Feeds M-01 |
 | T-07 | Low-confidence words in my speech are highlighted as possible pronunciation issues | Added | P1 | Proposed | Links to P-01. Safari's recognizer always reports confidence 1.00, so this needs a cloud service |
 | T-08 | Toggle to hide the transcript (listening-only mode) to train my ear | Added | P1 | Proposed | |
@@ -56,10 +56,10 @@ Living document. Add rows, never renumber. Change `Status` as work progresses.
 
 | ID | Requirement | Source | Pri | Status | Notes |
 |---|---|---|---|---|---|
-| R-01 | After I pause, the app lists every mistake I made | User | P0 | Proposed | |
-| R-02 | Each mistake shows: what I said, the correct version, and an English explanation of why | User | P0 | Proposed | |
-| R-03 | Each mistake is tagged by type (tense, agreement, ser/estar, por/para, subjunctive, prepositions, word choice, false friend, register, pronunciation) | Added | P0 | Proposed | Feeds A-03 |
-| R-04 | Every mistake updates my weak-concept and weak-word records | Added | P0 | Proposed | Feeds A-03, A-04 |
+| R-01 | After I pause, the app lists every mistake I made | User | P0 | Built, needs iPhone check | |
+| R-02 | Each mistake shows: what I said, the correct version, and an English explanation of why | User | P0 | Built, needs iPhone check | |
+| R-03 | Each mistake is tagged by type (tense, agreement, ser/estar, por/para, subjunctive, prepositions, word choice, false friend, register, pronunciation) | Added | P0 | Built, needs iPhone check | Feeds A-03 |
+| R-04 | Every mistake updates my weak-concept and weak-word records | Added | P0 | Built, needs iPhone check | Feeds A-03, A-04 |
 | R-05 | Mistakes ranked by importance; top 3 highlighted so I am not overwhelmed | Added | P1 | Proposed | |
 | R-06 | Distinguish "wrong" from "correct but not what a native would say" | Added | P1 | Proposed | |
 | R-07 | After each correction I say the corrected sentence aloud and the app checks it | Added | P1 | Proposed | Pushed output; strongest retention step |
@@ -70,38 +70,38 @@ Living document. Add rows, never renumber. Change `Status` as work progresses.
 
 | ID | Requirement | Source | Pri | Status | Notes |
 |---|---|---|---|---|---|
-| L-01 | Start at my current speaking rating of 47.5 | User | P0 | Proposed | |
-| L-02 | Keep the Duolingo Spanish score scale as the rating. Record Duolingo's CEFR label for 47.5 as the anchor, and define what 0.1 represents from our own calibration | Added | P0 | Approved | Q1 answered |
-| L-03 | Rating is estimated from speaking evidence across grammar accuracy, vocabulary range, fluency, sentence complexity, comprehension and pronunciation | Added | P0 | Proposed | |
-| L-04 | Rating moves in 0.1 steps, only when evidence is strong enough over several sessions, so it does not bounce | Added | P0 | Proposed | |
-| L-05 | When I reach the next step, the avatar rating updates with a short celebration | User | P0 | Proposed | |
-| L-06 | Difficulty auto-adjusts to keep me just above comfortable (about 85% understood) | Added | P0 | Proposed | Fastest-progress setting |
+| L-01 | Start at my current speaking rating of 47.5 | User | P0 | Built, needs iPhone check | |
+| L-02 | Keep the Duolingo Spanish score scale as the rating. Record Duolingo's CEFR label for 47.5 as the anchor, and define what 0.1 represents from our own calibration | Added | P0 | Built, needs iPhone check | Q1 answered |
+| L-03 | Rating is estimated from speaking evidence across grammar accuracy, vocabulary range, fluency, sentence complexity, comprehension and pronunciation | Added | P0 | Built, needs iPhone check | |
+| L-04 | Rating moves in 0.1 steps, only when evidence is strong enough over several sessions, so it does not bounce | Added | P0 | Built, needs iPhone check | |
+| L-05 | When I reach the next step, the avatar rating updates with a short celebration | User | P0 | Built, needs iPhone check | |
+| L-06 | Difficulty auto-adjusts to keep me just above comfortable (about 85% understood) | Added | P0 | Partly built | Rating and focus steer the prompt; no automatic 85% target yet |
 | L-07 | Timed calibration check at start and every few weeks | Added | P1 | Proposed | |
-| L-08 | Rating-over-time chart and a log of why each step happened | Added | P1 | Proposed | e.g. "+0.1: preterite correct 8 of 9 times" |
+| L-08 | Rating-over-time chart and a log of why each step happened | Added | P1 | Built, needs iPhone check | e.g. "+0.1: preterite correct 8 of 9 times" |
 | L-09 | Set a target rating and date; show pace and projection | Added | P1 | Proposed | |
 
 ## 5. Avatar and profile (AVT)
 
 | ID | Requirement | Source | Pri | Status | Notes |
 |---|---|---|---|---|---|
-| A-01 | Avatar always shows my current rating | User | P0 | Proposed | |
-| A-02 | Tap avatar to see my current rating | User | P0 | Proposed | |
-| A-03 | Tap avatar to see concepts I struggle with, ranked, with counts and trend | User | P0 | Proposed | |
-| A-04 | Tap avatar to see words I struggle with | User | P0 | Proposed | |
+| A-01 | Avatar always shows my current rating | User | P0 | Built, needs iPhone check | |
+| A-02 | Tap avatar to see my current rating | User | P0 | Built, needs iPhone check | |
+| A-03 | Tap avatar to see concepts I struggle with, ranked, with counts and trend | User | P0 | Built, needs iPhone check | |
+| A-04 | Tap avatar to see words I struggle with | User | P0 | Built, needs iPhone check | |
 | A-05 | Struggling sounds list (phonemes) | Added | P1 | Proposed | Needs P-01 |
-| A-06 | Strengths list | Added | P1 | Proposed | |
-| A-07 | Stats: minutes spoken, words spoken, new words used, streak | Added | P1 | Proposed | |
-| A-08 | Tap any trouble item to start a short practice session on it | Added | P1 | Proposed | |
+| A-06 | Strengths list | Added | P1 | Built, needs iPhone check | |
+| A-07 | Stats: minutes spoken, words spoken, new words used, streak | Added | P1 | Built, needs iPhone check | |
+| A-08 | Tap any trouble item to start a short practice session on it | Added | P1 | Built, needs iPhone check | |
 | A-09 | Avatar look evolves with level tiers | Added | P2 | Proposed | |
 
 ## 6. Regional Spanish and slang (SLANG)
 
 | ID | Requirement | Source | Pri | Status | Notes |
 |---|---|---|---|---|---|
-| S-01 | Dialect modes: Mexico, Florida (Cuban, Colombian, Venezuelan, Puerto Rican mix), Central America | User | P0 | Proposed | |
-| S-02 | Slang introduced gradually at the right level, tagged by region and register (friendly, casual, rude, offensive) | User | P0 | Proposed | |
+| S-01 | Dialect modes: Mexico, Florida (Cuban, Colombian, Venezuelan, Puerto Rican mix), Central America | User | P0 | Built, needs iPhone check | |
+| S-02 | Slang introduced gradually at the right level, tagged by region and register (friendly, casual, rude, offensive) | User | P0 | Built, needs iPhone check | |
 | S-03 | Warnings for words that are innocent in one country and rude in another | Added | P0 | Proposed | e.g. coger |
-| S-04 | Teach tú/usted and ustedes; recognize voseo (Central America) but do not require me to produce it; skip vosotros | Added | P0 | Proposed | |
+| S-04 | Teach tú/usted and ustedes; recognize voseo (Central America) but do not require me to produce it; skip vosotros | Added | P0 | Partly built | Prompt avoids vosotros and uses ustedes; voseo not taught yet |
 | S-05 | Slang of the day: the app uses it naturally and explains on tap | Added | P1 | Proposed | |
 | S-06 | App voices with Mexican, Caribbean and Central American accents so my ear gets used to each | Added | P1 | Proposed | |
 | S-07 | Trip mode: tell the app where and when I am going and it shifts topics and dialect | Added | P1 | Proposed | |
@@ -124,7 +124,7 @@ Living document. Add rows, never renumber. Change `Status` as work progresses.
 | ID | Requirement | Source | Pri | Status | Notes |
 |---|---|---|---|---|---|
 | M-01 | Spaced repetition of my weak words and phrases (FSRS-style scheduling), spoken not just read | Added | P1 | Proposed | |
-| M-02 | Weak words and concepts are deliberately re-used in later conversations | Added | P1 | Proposed | |
+| M-02 | Weak words and concepts are deliberately re-used in later conversations | Added | P1 | Built, needs iPhone check | |
 | M-03 | Teach phrases and chunks, not just single words | Added | P1 | Proposed | |
 | M-04 | Role-play scenarios with a goal: restaurant, hotel, taxi, customs, doctor, renting a dive boat, market bargaining, small talk | Added | P1 | Proposed | |
 | M-05 | Interest packs: diving and spearfishing, boats and fishing, travel, food, work and tech | Added | P1 | Proposed | Built from your interests |
@@ -136,12 +136,12 @@ Living document. Add rows, never renumber. Change `Status` as work progresses.
 
 | ID | Requirement | Source | Pri | Status | Notes |
 |---|---|---|---|---|---|
-| U-01 | Mobile-first, one-hand use, large mic and pause buttons, portrait | Added | P0 | Proposed | |
+| U-01 | Mobile-first, one-hand use, large mic and pause buttons, portrait | Added | P0 | Built, needs iPhone check | |
 | U-02 | Installable from Safari with Add to Home Screen (manifest, icons, standalone mode) | User | P0 | Verified on iPhone | Dec 23 |
 | U-03 | Microphone permission works and persists in Home Screen mode on iPhone | Added | P0 | Verified on iPhone | Mic and recording work in Home Screen app (Dec 23). Re-prompt behavior across launches still to watch |
-| U-04 | Screen stays awake during a conversation | Added | P0 | Proposed | Wake Lock |
+| U-04 | Screen stays awake during a conversation | Added | P0 | Built, needs iPhone check | Wake Lock |
 | U-05 | Audio plays on speaker or AirPods even with the silent switch on. The audio player is unlocked inside the first tap, because iOS blocks audio started later | Added | P0 | Proposed | Playback block confirmed Dec 23; unlock fix in 0.0.2 plays back in Home Screen app |
-| U-06 | Settings: dialect, speaking speed, correction style, transcript on/off, voice, silence threshold | Added | P1 | Proposed | |
+| U-06 | Settings: dialect, speaking speed, correction style, transcript on/off, voice, silence threshold | Added | P1 | Partly built | Dialect and silence timer only |
 | U-07 | App shell and past reviews work offline; conversation needs a connection | Added | P1 | Proposed | |
 | U-08 | Usage meter: minutes and estimated cost this week | Added | P1 | Proposed | Links X-09 |
 | U-09 | Dark mode, scalable text, VoiceOver labels | Added | P2 | Proposed | |
@@ -150,20 +150,20 @@ Living document. Add rows, never renumber. Change `Status` as work progresses.
 
 | ID | Requirement | Source | Pri | Status | Notes |
 |---|---|---|---|---|---|
-| X-01 | Front end served from GitHub Pages over HTTPS | User | P0 | Proposed | |
-| X-02 | No API keys in the page. A thin proxy holds keys and issues short-lived tokens | Added | P0 | Proposed | |
-| X-03 | Free-first pipeline: Safari speech recognition, Gemini free tier through the proxy, iPhone voice (Paulina). Paid real-time voice stays an upgrade path if latency or quality is not good enough | Added | P0 | In progress | Decided Dec 24. Worker and conversation page v0.1 written; needs your Google AI Studio key |
+| X-01 | Front end served from GitHub Pages over HTTPS | User | P0 | Built, needs iPhone check | |
+| X-02 | No API keys in the page. A thin proxy holds keys and issues short-lived tokens | Added | P0 | Built, needs iPhone check | |
+| X-03 | Free-first pipeline: Safari speech recognition, Gemini free tier through the proxy, iPhone voice (Paulina). Paid real-time voice stays an upgrade path if latency or quality is not good enough | Added | P0 | Partly built | Free-first pipeline running: Safari recognition, Gemini 3.5 Flash-Lite via Worker, iPhone voice |
 | X-04 | Do not rely on Safari's built-in speech recognition alone | Added | P0 | Proposed | On-device test Dec 23: it works in es-MX and transcribes well, but gives no usable confidence. Fine as a free fallback |
 | X-05 | Capture my audio per turn on the phone for later pronunciation scoring and replay | Added | P0 | Proposed | |
 | X-06 | Spend cap. Free-first: use a Google key with billing not enabled, so $0 is the ceiling. If we move to a paid voice service: hard $20 per month cap in the proxy with a warning at 80% | Added | P0 | Approved | $20 budget kept for the paid upgrade only |
-| X-07 | Progress data stored locally, with JSON export and optional cloud backup | Added | P1 | Proposed | Supabase is already used in the workout tracker |
+| X-07 | Progress data stored locally, with JSON export and optional cloud backup | Added | P1 | Built, needs iPhone check | Supabase is already used in the workout tracker |
 | X-08 | Voice data consent, retention setting and delete-all | Added | P1 | Proposed | |
 | X-09 | Provider abstraction so speech, language and voice vendors can be swapped | Added | P1 | Proposed | |
 | X-10 | Separate checking pass for corrections and rating changes to reduce AI errors | Added | P1 | Proposed | |
 | X-11 | Scripted test conversations to measure latency, correction accuracy and rating stability | Added | P1 | Proposed | |
 | X-12 | Safe app updates: version number, cache refresh, update prompt | Added | P1 | Proposed | |
-| X-13 | Public repo on free GitHub Pages: no secrets and no personal data in it. Progress and audio stay on the phone (or in a private backend), never in the repo | Added | P0 | Approved | Decided Dec 23 2026 |
-| X-14 | The proxy runs on a free tier (for example Cloudflare Workers) and only accepts requests from the app's own site, with a shared install token so strangers cannot spend the $20 | Added | P0 | Proposed | Public site means the proxy URL is public |
+| X-13 | Public repo on free GitHub Pages: no secrets and no personal data in it. Progress and audio stay on the phone (or in a private backend), never in the repo | Added | P0 | Built, needs iPhone check | Decided Dec 23 2026 |
+| X-14 | The proxy runs on a free tier (for example Cloudflare Workers) and only accepts requests from the app's own site, with a shared install token so strangers cannot spend the $20 | Added | P0 | Built, needs iPhone check | Public site means the proxy URL is public |
 
 ## 11. Later (FUT)
 
@@ -191,6 +191,7 @@ Living document. Add rows, never renumber. Change `Status` as work progresses.
 |---|---|
 | 2026-12-23 | Created. 11 user requirements captured, the rest proposed. |
 | 2026-12-23 | iPhone device check in Safari: mic, recording (AAC), es-MX voice Paulina and browser recognition all work; audio playback must be unlocked in the tap (U-05); recognizer confidence unusable (T-07, X-04). |
+| 2026-12-24 | Build 0.3.0: rating engine (measured errors per 10 words, sentence length, model dimension scores as a nudge; 0.1 steps; never lowers), avatar profile (rating, chart, trouble concepts, trouble words, strengths, stats), level-up screen, Play and Slow replay, Practice buttons that steer the next chat, weak-word steering, backup export and import, review only covers new lines. Statuses updated. Not yet built: pronunciation (P), spaced repetition (M-01), scenarios (M-04), barge-in (C-03), audio capture (X-05), spending meter (U-08), calibration check (L-07). |
 | 2026-12-24 | Turn-taking is now a Done speaking button (C-04); silence timer is optional and off by default. |
 | 2026-12-24 | Fixed early replies: own silence timer (default 2 s, adjustable) instead of Safari's end-of-speech (C-04). |
 | 2026-12-24 | Decided free-first pipeline (X-03, X-06). Added worker/ (Cloudflare proxy for Gemini) and conversation page v0.1; device check moved to check.html. |

@@ -4,6 +4,8 @@ Spoken-Spanish conversation coach, installed to the iPhone Home Screen from Safa
 
 - Requirements: `docs/REQUIREMENTS.md`
 - Brief: `docs/BRIEF.md`
-- Current build: device-check page (mic, recording, voices, wake lock). No API keys, nothing personal stored here.
+- Current build 0.3.0: conversation page (`index.html`), rating and profile engine (`profile.js`, tests in `tests-profile.js`), Gemini proxy Worker (`worker/`), device check (`check.html`).
+- Run the engine tests: `bun tests-profile.js`.
+- No API keys or personal data in this repo. Progress is stored on the phone only.
 
 Public repo: never commit keys, tokens, audio or progress data.
