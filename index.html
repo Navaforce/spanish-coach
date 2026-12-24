@@ -43,6 +43,25 @@
   .fixbox .why { color:#5b3a52; font-size:14px; }
   .fixbox .lbl { font-size:12px; font-weight:800; text-transform:uppercase; color:var(--mute); letter-spacing:.5px; margin-top:6px; }
   .fixbox .lbl:first-child { margin-top:0; }
+  .tabs { display:flex; gap:8px; padding:0 16px 8px; }
+  .tab { flex:1; font:inherit; font-weight:900; font-size:15px; border:0; border-radius:99px; padding:8px; background:rgba(255,255,255,.18); color:#fff; }
+  .tab.on { background:var(--sun); color:var(--ink); box-shadow:0 3px 0 #b8860b; }
+  .view { flex:1; display:flex; flex-direction:column; min-height:0; }
+  .view[hidden] { display:none; }
+  #tr { flex:1; overflow-y:auto; padding:8px 14px 14px; }
+  #tr textarea { width:100%; min-height:110px; font:inherit; font-size:19px; padding:12px; border:3px solid var(--sun); border-radius:18px; background:var(--cream); color:var(--ink); resize:vertical; }
+  #tr .row2 { display:flex; gap:10px; margin:10px 0; }
+  #tr .row2 .btn { flex:1; margin:0; padding:14px; font-size:17px; }
+  .dir { display:inline-block; font-size:12px; font-weight:900; color:var(--ink); background:var(--sun); border-radius:99px; padding:2px 10px; margin:8px 0 4px; }
+  .verdict { border-radius:14px; padding:8px 12px; font-weight:800; margin:8px 0; }
+  .verdict.good { background:#d7f5ee; color:#00695f; }
+  .verdict.bad { background:#ffe3e6; color:var(--bad); }
+  #tr .msg { max-width:100%; }
+  #tr .big { font-size:20px; }
+  #tr .lbl { font-size:12px; font-weight:800; text-transform:uppercase; letter-spacing:.5px; margin-top:12px; color:#ffe9a8; }
+  #tr-out > .mute { color:#ffe9a8; margin-top:10px; }
+  #tr-out > .big { color:#fff; }
+  .alt .note { color:var(--mute); font-size:14px; }
   #status { color:#ffe9a8; text-align:center; font-size:13px; padding:4px 16px; min-height:22px; }
   #serape { height:14px; background:linear-gradient(135deg,var(--sun) 25%,transparent 25%) -7px 0,linear-gradient(225deg,var(--sun) 25%,transparent 25%) -7px 0,linear-gradient(315deg,var(--pink) 25%,transparent 25%),linear-gradient(45deg,var(--pink) 25%,transparent 25%); background-size:14px 14px; background-color:#00c2a8; }
   #bar { padding:12px 16px 14px; display:flex; gap:10px; background:rgba(0,0,0,.18); }
@@ -80,6 +99,8 @@
   <select id="dialect"><option value="mexico">México</option><option value="florida">Florida</option><option value="central">Centroamérica</option></select>
   <button id="gear" class="gear">Setup</button>
 </header>
+<div class="tabs"><button class="tab on" id="tab-chat">Conversation</button><button class="tab" id="tab-tr">Translate</button></div>
+<div class="view" id="view-chat">
 <div id="log"></div>
 <div id="status">Tap Start. Then tap Speak to talk and Done when you finish. Tap any word or bubble for English.</div>
 <div id="serape"></div>
@@ -87,6 +108,14 @@
   <button id="main" style="flex:2">Start</button>
   <button id="retry" class="alt" style="background:#e8870e;box-shadow:0 4px 0 #a35a06" hidden>Retry</button>
   <button id="pause" class="alt" disabled>Pause</button>
+</div>
+</div>
+<div class="view" id="view-tr" hidden>
+  <div id="tr">
+    <textarea id="tr-in" placeholder="Type English or Spanish..." autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false"></textarea>
+    <div class="row2"><button class="btn" id="tr-go">Translate</button><button class="btn grey" id="tr-clear">Clear</button></div>
+    <div id="tr-out"></div>
+  </div>
 </div>
 
 <dialog id="setup">
@@ -102,9 +131,9 @@
 <dialog id="profile"><div id="p-body"></div><button class="btn grey" id="p-close" style="margin-top:14px">Close</button><div class="mute" id="p-ver" style="margin-top:12px;text-align:center"></div></dialog>
 <div id="cele"><div class="n" id="cele-n"></div><div id="cele-t" style="font-size:22px;margin-top:8px"></div><div style="margin-top:24px;opacity:.8">Tap to continue</div></div>
 
-<script src="profile.js?v=0.6.2"></script>
+<script src="profile.js?v=0.7.0"></script>
 <script>
-const BUILD = '0.6.2';
+const BUILD = '0.7.0';
 const DBG = [], dbg = m => { DBG.push(new Date().toTimeString().slice(0,8) + ' ' + m); if (DBG.length > 120) DBG.shift(); };
 const wurl = () => localStorage.getItem('url') || DEFAULT_URL;
 const $ = id => document.getElementById(id);
@@ -167,13 +196,13 @@ async function api(route, body) {
 }
 
 /* ---------- transcript ---------- */
-function addMsg(who, text) {
+function addMsg(who, text, into) {
   const d = el('div', 'msg ' + who); d.appendChild(el('span'));
   const t = el('div', 'tools');
   [['Play', 0.95], ['Slow', 0.6]].forEach(([label, rate]) => { const b = el('button', null, label); b.dataset.rate = rate; t.appendChild(b); });
   d.appendChild(t);
   setText(d, text);
-  $('log').appendChild(d); $('log').scrollTop = $('log').scrollHeight;
+  const box = into || $('log'); box.appendChild(d); if (!into) $('log').scrollTop = $('log').scrollHeight;
   return d;
 }
 function setText(d, text, interim) {
@@ -185,7 +214,7 @@ function setText(d, text, interim) {
   });
   d.dataset.text = text;
 }
-$('log').addEventListener('click', async e => {
+const bubbleClick = async e => {
   const bubble = e.target.closest('.msg'); if (!bubble || !bubble.dataset.text) return;
   const fl = e.target.closest('.flag'); if (fl && bubble._retryCheck) { bubble._retryCheck(); return; }
   if (fl) { if (bubble._fix) bubble._fix.hidden = !bubble._fix.hidden; return; }
@@ -198,7 +227,9 @@ $('log').addEventListener('click', async e => {
     box.textContent = word ? `${word}: ${j.english}${j.lemma && j.lemma.toLowerCase()!==word.toLowerCase() ? ' (' + j.lemma + ')' : ''}${j.pos ? ' · ' + j.pos : ''}${j.note ? ' — ' + j.note : ''}` : j.english;
     if (word) { Profile.noteLookup(P, word); saveP(); }
   } catch (err) { box.textContent = err.message; }
-});
+};
+$('log').addEventListener('click', bubbleClick);
+$('tr-out').addEventListener('click', bubbleClick);
 
 /* ---------- voice ---------- */
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -418,6 +449,46 @@ $('pause').onclick = async () => {
     if (res.up) celebrate(before, P.rating);
   } catch (err) { panel.append(err.message + ' '); const rb = el('button', 'btn', 'Retry review'); rb.onclick = () => { panel.remove(); $('pause').onclick(); }; panel.append(rb); status('Review failed. Tap Retry review.'); }
   $('log').scrollTop = $('log').scrollHeight;
+};
+
+
+/* ---------- tabs and Translate ---------- */
+function showTab(t) {
+  if (t === 'tr' && state === 'listening') { status('Tap Done first, then switch tabs.'); return; }
+  stopVoice();
+  $('view-chat').hidden = t === 'tr'; $('view-tr').hidden = t !== 'tr';
+  $('tab-chat').classList.toggle('on', t !== 'tr'); $('tab-tr').classList.toggle('on', t === 'tr');
+  if (t === 'tr') $('tr-in').focus();
+}
+$('tab-chat').onclick = () => showTab('chat'); $('tab-tr').onclick = () => showTab('tr');
+$('tr-clear').onclick = () => { $('tr-in').value = ''; $('tr-out').textContent = ''; $('tr-in').focus(); };
+$('tr-go').onclick = async () => {
+  const text = $('tr-in').value.trim(); if (!text) return;
+  const out = $('tr-out'); out.textContent = ''; const btn = $('tr-go'); btn.disabled = true; btn.textContent = 'Translating...';
+  unlockVoice();
+  try {
+    const j = await api('translate_text', { text, dialect: $('dialect').value, rating: P.rating });
+    const es = j.from === 'es', ms = es ? realMistakes(j.mistakes) : [];
+    out.append(el('div', 'dir', es ? 'Spanish → English' : j.from === 'mixed' ? 'Mixed → Spanish' : 'English → Spanish'));
+    if (es) {
+      if (!ms.length) out.append(el('div', 'verdict good', 'Your Spanish looks correct.'));
+      else {
+        const v = el('div', 'verdict bad'); v.append(el('div', null, 'Needs a fix. Say it like this:'), el('div', 'fix big', j.corrected || ms.map(m => m.correct).join(' … '))); out.append(v);
+        const box = el('div', 'fixbox'); box.append(el('div', 'lbl', 'You wrote'), el('div', 'said', text));
+        ms.forEach(m => { const r = el('div', 'mis'); r.append(el('span', 'chip', Profile.LABELS[m.type] || m.type || 'Other'), el('span', 'said', m.said), document.createTextNode(' → '), el('span', 'fix', m.correct), el('div', 'why', m.why)); box.append(r); });
+        out.append(box);
+      }
+      out.append(el('div', 'lbl mute', 'In English'), el('div', 'big', j.translation || ''));
+      out.append(el('div', 'lbl mute', ms.length ? 'Corrected Spanish' : 'Spanish'));
+      addMsg('app', ms.length && j.corrected ? j.corrected : text, out);
+    } else {
+      out.append(el('div', 'lbl mute', 'In Spanish')); addMsg('app', j.translation || '', out);
+    }
+    const alts = (j.alternatives || []).filter(a => a && a.text);
+    if (alts.length) { out.append(el('div', 'lbl mute', 'Other ways to say it')); alts.forEach(a => { const b = addMsg('app', a.text, out); b.classList.add('alt'); if (a.note) b.insertBefore(el('div', 'note', a.note), b.querySelector('.tools')); }); }
+    if (j.note) out.append(el('div', 'mute', j.note));
+  } catch (err) { out.append(el('div', 'verdict bad', err.message + ' Tap Translate to try again.')); }
+  btn.disabled = false; btn.textContent = 'Translate';
 };
 
 /* ---------- level up ---------- */

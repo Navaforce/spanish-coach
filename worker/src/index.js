@@ -145,6 +145,18 @@ const handlers = {
     throw new Error('TTS unavailable: ' + last);
   },
 
+  async translate_text(env, b) {
+    const text = String(b.text || '').trim().slice(0, 600);
+    if (!text) throw new Error('Type something first');
+    const system = `You are a Spanish-English translator and teacher for an English-speaking learner (level ${b.rating || 47.5} on the Duolingo Spanish score). Dialect target: ${DIALECTS[b.dialect] || DIALECTS.mexico}. Reply with JSON only.`;
+    const ask = `Text typed by the learner: "${text}"
+
+Detect the language (Spanish, English, or mixed). JSON: {"from":"es" or "en" or "mixed","translation":"natural translation into the other language (for mixed, into Spanish)","ok":true or false,"corrected":"the corrected Spanish sentence when the learner wrote Spanish, otherwise empty","mistakes":[{"said":"exact words the learner wrote","correct":"corrected words","why":"one or two sentences in English explaining the rule","type":"tense|agreement|ser-estar|por-para|subjunctive|preposition|word-choice|false-friend|register|spelling|other"}],"alternatives":[{"text":"another natural way to say it in Spanish, in the target dialect","note":"short English note on when to use it, such as formal, casual or local slang"}],"note":"one short useful remark about usage, a false friend or a regional difference, or empty"}.
+Rules: ok and mistakes only apply when the learner wrote Spanish (set ok to true and mistakes to [] when it is correct, or when the text is English). Ignore capitalization and punctuation completely. Do flag a missing or wrong accent mark or ñ as type spelling only when it is a real spelling error. Give at most 3 alternatives, none identical to the main Spanish.`;
+    const out = await gemini(env, { system, contents: [{ role: 'user', parts: [{ text: ask }] }], json: true, maxTokens: 1200, temperature: 0.2 });
+    return JSON.parse(out);
+  },
+
   async translate(env, b) {
     const word = b.word ? String(b.word).slice(0, 60) : null;
     const sentence = String(b.sentence || '').slice(0, 500);
