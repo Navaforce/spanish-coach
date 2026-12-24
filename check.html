@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Spanish Coach">
+<meta name="theme-color" content="#0b5d3b">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<title>Spanish Coach</title>
+<style>
+  :root { --bg:#0b5d3b; --card:#fff; --ink:#12301f; --ok:#1a8f4d; --bad:#c0392b; --mid:#8a8a8a; }
+  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:16px/1.4 system-ui,-apple-system,sans-serif;
+         padding:env(safe-area-inset-top) 16px env(safe-area-inset-bottom); }
+  h1 { color:#fff; font-size:22px; margin:18px 0 4px; }
+  .sub { color:#cfe9da; margin:0 0 16px; font-size:14px; }
+  .card { background:var(--card); border-radius:14px; padding:14px; margin-bottom:12px; }
+  .row { display:flex; align-items:center; justify-content:space-between; gap:10px; padding:8px 0; border-bottom:1px solid #eee; }
+  .row:last-child { border-bottom:0; }
+  .tag { font-weight:700; font-size:13px; padding:3px 10px; border-radius:99px; color:#fff; background:var(--mid); white-space:nowrap; }
+  .tag.ok { background:var(--ok); } .tag.bad { background:var(--bad); }
+  button { font:inherit; font-weight:700; border:0; border-radius:12px; padding:14px; width:100%; background:var(--ok); color:#fff; margin-top:8px; }
+  button:active { opacity:.8; }
+  pre { margin:8px 0 0; white-space:pre-wrap; font-size:13px; color:#333; }
+</style>
+</head>
+<body>
+<h1>Spanish Coach</h1>
+<p class="sub">Device check &middot; build <span id="ver">0.0.2</span></p>
+
+<div class="card" id="checks">
+  <div class="row"><span>Running as Home Screen app</span><span class="tag" id="c-standalone">?</span></div>
+  <div class="row"><span>Secure context (HTTPS)</span><span class="tag" id="c-secure">?</span></div>
+  <div class="row"><span>Microphone API</span><span class="tag" id="c-mic">?</span></div>
+  <div class="row"><span>Audio recording (MediaRecorder)</span><span class="tag" id="c-rec">?</span></div>
+  <div class="row"><span>Browser speech recognition</span><span class="tag" id="c-sr">?</span></div>
+  <div class="row"><span>Speech voices for Spanish</span><span class="tag" id="c-voice">?</span></div>
+  <div class="row"><span>Screen wake lock</span><span class="tag" id="c-wake">?</span></div>
+</div>
+
+<div class="card">
+  <strong>Mic test</strong>
+  <button id="b-mic">Allow microphone and record 3 seconds</button>
+  <pre id="o-mic">Not run.</pre>
+</div>
+
+<div class="card">
+  <strong>Voice test</strong>
+  <button id="b-voice">Say a Spanish sentence aloud</button>
+  <pre id="o-voice">Not run.</pre>
+</div>
+
+<div class="card">
+  <strong>Browser speech recognition test (es-MX)</strong>
+  <button id="b-sr">Listen and show what you said</button>
+  <pre id="o-sr">Not run.</pre>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+const set = (id, ok, text) => { const e=$(id); e.textContent=text||(ok?'Yes':'No'); e.className='tag '+(ok?'ok':'bad'); };
+
+set('c-standalone', navigator.standalone === true || matchMedia('(display-mode: standalone)').matches);
+set('c-secure', window.isSecureContext);
+set('c-mic', !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia));
+set('c-rec', typeof MediaRecorder !== 'undefined');
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+set('c-sr', !!SR);
+set('c-wake', 'wakeLock' in navigator);
+
+function spanishVoices() { return (speechSynthesis.getVoices()||[]).filter(v => v.lang.toLowerCase().startsWith('es')); }
+function showVoices() { const n = spanishVoices().length; set('c-voice', n>0, n>0 ? n+' found' : 'None'); }
+if ('speechSynthesis' in window) { showVoices(); speechSynthesis.onvoiceschanged = showVoices; } else set('c-voice', false);
+
+$('b-mic').onclick = async () => {
+  const out = $('o-mic'); out.textContent = 'Requesting microphone...';
+  const player = new Audio(); player.src = 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA='; player.play().catch(()=>{});
+  try {
+    const t0 = performance.now();
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation:true, noiseSuppression:true } });
+    const rec = new MediaRecorder(stream); const chunks = [];
+    rec.ondataavailable = e => chunks.push(e.data);
+    rec.onstop = () => {
+      stream.getTracks().forEach(t => t.stop());
+      const blob = new Blob(chunks, { type: rec.mimeType });
+      out.textContent = 'Recorded ' + (blob.size/1024).toFixed(1) + ' KB as ' + rec.mimeType + '. Playing back.';
+      player.src = URL.createObjectURL(blob); player.play().catch(e => out.textContent += '\nPlayback blocked: ' + e.message);
+    };
+    rec.start(); out.textContent = 'Recording... speak now (permission took ' + Math.round(performance.now()-t0) + ' ms)';
+    setTimeout(() => rec.stop(), 3000);
+  } catch (e) { out.textContent = 'Failed: ' + e.name + ' ' + e.message; }
+};
+
+$('b-voice').onclick = () => {
+  const out = $('o-voice'); const u = new SpeechSynthesisUtterance('Hola, ¿cómo estás? Vamos a practicar español.');
+  const v = spanishVoices().find(v => v.lang.toLowerCase()==='es-mx') || spanishVoices()[0];
+  if (v) { u.voice = v; u.lang = v.lang; } else u.lang = 'es-MX';
+  u.onstart = () => out.textContent = 'Speaking with ' + (v ? v.name + ' (' + v.lang + ')' : 'default voice');
+  u.onerror = e => out.textContent = 'Failed: ' + e.error;
+  speechSynthesis.cancel(); speechSynthesis.speak(u);
+};
+
+$('b-sr').onclick = () => {
+  const out = $('o-sr');
+  if (!SR) { out.textContent = 'Not available in this browser.'; return; }
+  const r = new SR(); r.lang = 'es-MX'; r.interimResults = true; r.continuous = false;
+  const t0 = performance.now();
+  r.onresult = e => { const a = e.results[e.results.length-1]; out.textContent = (a.isFinal?'Final: ':'Hearing: ') + a[0].transcript + '\nConfidence ' + (a[0].confidence||0).toFixed(2) + ', ' + Math.round(performance.now()-t0) + ' ms'; };
+  r.onerror = e => out.textContent = 'Failed: ' + e.error;
+  r.onend = () => out.textContent += '\n(ended)';
+  out.textContent = 'Listening... say a Spanish sentence.';
+  try { r.start(); } catch (e) { out.textContent = 'Failed: ' + e.message; }
+};
+</script>
+</body>
+</html>

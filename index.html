@@ -11,109 +11,190 @@
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <title>Spanish Coach</title>
 <style>
-  :root { --bg:#0b5d3b; --card:#fff; --ink:#12301f; --ok:#1a8f4d; --bad:#c0392b; --mid:#8a8a8a; }
+  :root { --bg:#0b5d3b; --ink:#12301f; --ok:#1a8f4d; --bad:#c0392b; --soft:#e8f3ec; }
   * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
-  body { margin:0; background:var(--bg); color:var(--ink); font:16px/1.4 system-ui,-apple-system,sans-serif;
-         padding:env(safe-area-inset-top) 16px env(safe-area-inset-bottom); }
-  h1 { color:#fff; font-size:22px; margin:18px 0 4px; }
-  .sub { color:#cfe9da; margin:0 0 16px; font-size:14px; }
-  .card { background:var(--card); border-radius:14px; padding:14px; margin-bottom:12px; }
-  .row { display:flex; align-items:center; justify-content:space-between; gap:10px; padding:8px 0; border-bottom:1px solid #eee; }
-  .row:last-child { border-bottom:0; }
-  .tag { font-weight:700; font-size:13px; padding:3px 10px; border-radius:99px; color:#fff; background:var(--mid); white-space:nowrap; }
-  .tag.ok { background:var(--ok); } .tag.bad { background:var(--bad); }
-  button { font:inherit; font-weight:700; border:0; border-radius:12px; padding:14px; width:100%; background:var(--ok); color:#fff; margin-top:8px; }
-  button:active { opacity:.8; }
-  pre { margin:8px 0 0; white-space:pre-wrap; font-size:13px; color:#333; }
+  html,body { height:100%; margin:0; }
+  body { background:var(--bg); color:var(--ink); font:17px/1.45 system-ui,-apple-system,sans-serif; display:flex; flex-direction:column;
+         padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom); }
+  header { display:flex; align-items:center; gap:12px; padding:10px 16px; color:#fff; }
+  #avatar { width:52px; height:52px; border-radius:50%; background:#fff; color:var(--bg); display:flex; align-items:center; justify-content:center; font-weight:800; font-size:16px; border:3px solid #cfe9da; flex:none; }
+  header .t { flex:1; font-weight:700; font-size:18px; }
+  header select, header button { font:inherit; font-size:14px; border-radius:10px; border:0; padding:8px 10px; }
+  #log { flex:1; overflow-y:auto; padding:8px 14px; }
+  .msg { max-width:88%; margin:8px 0; padding:10px 14px; border-radius:16px; background:#fff; position:relative; }
+  .msg.me { margin-left:auto; background:var(--soft); }
+  .msg .w { border-radius:4px; }
+  .msg .w:active { background:#ffe28a; }
+  .msg .en { display:block; margin-top:6px; padding-top:6px; border-top:1px dashed #9bb; color:#33503f; font-size:15px; }
+  .msg .interim { opacity:.6; }
+  #status { color:#cfe9da; text-align:center; font-size:13px; padding:4px 16px; min-height:22px; }
+  #bar { padding:10px 16px 14px; display:flex; gap:10px; }
+  #bar button { flex:1; font:inherit; font-weight:800; border:0; border-radius:14px; padding:16px; color:#fff; background:var(--ok); }
+  #bar button.alt { background:#2c3e50; flex:.6; }
+  #bar button:disabled { opacity:.4; }
+  .panel { background:#fff; border-radius:14px; margin:10px 0; padding:12px 14px; }
+  .panel h3 { margin:0 0 6px; font-size:16px; }
+  .mis { border-top:1px solid #eee; padding:8px 0; }
+  .mis .said { color:var(--bad); text-decoration:line-through; }
+  .mis .fix { color:var(--ok); font-weight:700; }
+  .mis .why { color:#33503f; font-size:15px; }
+  .mis .type { font-size:12px; font-weight:700; color:#fff; background:#8a8a8a; border-radius:99px; padding:1px 8px; }
+  dialog { border:0; border-radius:16px; padding:16px; width:min(92vw,420px); }
+  dialog input { width:100%; font:inherit; padding:10px; margin:6px 0 12px; border:1px solid #bbb; border-radius:10px; }
+  dialog button { font:inherit; font-weight:700; border:0; border-radius:12px; padding:12px 16px; background:var(--ok); color:#fff; }
 </style>
 </head>
 <body>
-<h1>Spanish Coach</h1>
-<p class="sub">Device check &middot; build <span id="ver">0.0.2</span></p>
-
-<div class="card" id="checks">
-  <div class="row"><span>Running as Home Screen app</span><span class="tag" id="c-standalone">?</span></div>
-  <div class="row"><span>Secure context (HTTPS)</span><span class="tag" id="c-secure">?</span></div>
-  <div class="row"><span>Microphone API</span><span class="tag" id="c-mic">?</span></div>
-  <div class="row"><span>Audio recording (MediaRecorder)</span><span class="tag" id="c-rec">?</span></div>
-  <div class="row"><span>Browser speech recognition</span><span class="tag" id="c-sr">?</span></div>
-  <div class="row"><span>Speech voices for Spanish</span><span class="tag" id="c-voice">?</span></div>
-  <div class="row"><span>Screen wake lock</span><span class="tag" id="c-wake">?</span></div>
+<header>
+  <div id="avatar" title="Rating">47.5</div>
+  <div class="t">Spanish Coach</div>
+  <select id="dialect"><option value="mexico">México</option><option value="florida">Florida</option><option value="central">Centroamérica</option></select>
+  <button id="gear">Setup</button>
+</header>
+<div id="log"></div>
+<div id="status">Tap Start. Tap any word or the bubble for English.</div>
+<div id="bar">
+  <button id="start">Start</button>
+  <button id="pause" class="alt" disabled>Pause</button>
 </div>
 
-<div class="card">
-  <strong>Mic test</strong>
-  <button id="b-mic">Allow microphone and record 3 seconds</button>
-  <pre id="o-mic">Not run.</pre>
-</div>
-
-<div class="card">
-  <strong>Voice test</strong>
-  <button id="b-voice">Say a Spanish sentence aloud</button>
-  <pre id="o-voice">Not run.</pre>
-</div>
-
-<div class="card">
-  <strong>Browser speech recognition test (es-MX)</strong>
-  <button id="b-sr">Listen and show what you said</button>
-  <pre id="o-sr">Not run.</pre>
-</div>
+<dialog id="setup">
+  <strong>Setup (stored only on this phone)</strong>
+  <label>Worker URL<input id="s-url" placeholder="https://spanish-coach-proxy.xxx.workers.dev" autocapitalize="off" autocorrect="off"></label>
+  <label>Install token<input id="s-tok" type="password" autocapitalize="off" autocorrect="off"></label>
+  <button id="s-save">Save</button> <button id="s-close" style="background:#888">Close</button>
+</dialog>
 
 <script>
 const $ = id => document.getElementById(id);
-const set = (id, ok, text) => { const e=$(id); e.textContent=text||(ok?'Yes':'No'); e.className='tag '+(ok?'ok':'bad'); };
-
-set('c-standalone', navigator.standalone === true || matchMedia('(display-mode: standalone)').matches);
-set('c-secure', window.isSecureContext);
-set('c-mic', !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia));
-set('c-rec', typeof MediaRecorder !== 'undefined');
+const LS = { get:k=>localStorage.getItem(k)||'', set:(k,v)=>localStorage.setItem(k,v) };
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-set('c-sr', !!SR);
-set('c-wake', 'wakeLock' in navigator);
+const LANG = { mexico:'es-MX', florida:'es-US', central:'es-MX' };
+const RATING = 47.5;
+let history = [], state = 'idle', rec = null, wake = null, tEnd = 0, tReply = 0;
 
-function spanishVoices() { return (speechSynthesis.getVoices()||[]).filter(v => v.lang.toLowerCase().startsWith('es')); }
-function showVoices() { const n = spanishVoices().length; set('c-voice', n>0, n>0 ? n+' found' : 'None'); }
-if ('speechSynthesis' in window) { showVoices(); speechSynthesis.onvoiceschanged = showVoices; } else set('c-voice', false);
+$('dialect').value = LS.get('dialect') || 'mexico';
+$('dialect').onchange = () => LS.set('dialect', $('dialect').value);
+$('gear').onclick = () => { $('s-url').value = LS.get('url'); $('s-tok').value = LS.get('tok'); $('setup').showModal(); };
+$('s-close').onclick = () => $('setup').close();
+$('s-save').onclick = () => { LS.set('url', $('s-url').value.trim().replace(/\/$/,'')); LS.set('tok', $('s-tok').value.trim()); $('setup').close(); };
 
-$('b-mic').onclick = async () => {
-  const out = $('o-mic'); out.textContent = 'Requesting microphone...';
-  const player = new Audio(); player.src = 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA='; player.play().catch(()=>{});
+const status = t => $('status').textContent = t;
+
+async function api(route, body) {
+  if (!LS.get('url') || !LS.get('tok')) { $('gear').click(); throw new Error('Open Setup and enter the Worker URL and token.'); }
+  const r = await fetch(LS.get('url') + '/' + route, { method:'POST', headers:{ 'content-type':'application/json', 'x-install-token':LS.get('tok') }, body: JSON.stringify(body) });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.error || ('HTTP ' + r.status));
+  return j;
+}
+
+function addMsg(who, text) {
+  const d = document.createElement('div'); d.className = 'msg ' + who;
+  const sp = document.createElement('span'); d.appendChild(sp); setText(d, text);
+  $('log').appendChild(d); $('log').scrollTop = $('log').scrollHeight;
+  return d;
+}
+function setText(d, text, interim) {
+  const sp = d.firstChild; sp.textContent = ''; sp.className = interim ? 'interim' : '';
+  text.split(/(\s+)/).forEach(tok => {
+    const m = tok.match(/^([^\p{L}]*)([\p{L}'’]+)([^\p{L}]*)$/u);
+    if (!m || interim) { sp.append(tok); return; }
+    sp.append(m[1]); const w = document.createElement('span'); w.className = 'w'; w.textContent = m[2]; w.dataset.word = m[2]; sp.append(w); sp.append(m[3]);
+  });
+  d.dataset.text = text;
+}
+$('log').addEventListener('click', async e => {
+  const bubble = e.target.closest('.msg'); if (!bubble || !bubble.dataset.text) return;
+  const word = e.target.dataset.word;
+  let box = bubble.querySelector('.en'); if (!box) { box = document.createElement('span'); box.className = 'en'; bubble.appendChild(box); }
+  box.textContent = '...';
   try {
-    const t0 = performance.now();
-    const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation:true, noiseSuppression:true } });
-    const rec = new MediaRecorder(stream); const chunks = [];
-    rec.ondataavailable = e => chunks.push(e.data);
-    rec.onstop = () => {
-      stream.getTracks().forEach(t => t.stop());
-      const blob = new Blob(chunks, { type: rec.mimeType });
-      out.textContent = 'Recorded ' + (blob.size/1024).toFixed(1) + ' KB as ' + rec.mimeType + '. Playing back.';
-      player.src = URL.createObjectURL(blob); player.play().catch(e => out.textContent += '\nPlayback blocked: ' + e.message);
-    };
-    rec.start(); out.textContent = 'Recording... speak now (permission took ' + Math.round(performance.now()-t0) + ' ms)';
-    setTimeout(() => rec.stop(), 3000);
-  } catch (e) { out.textContent = 'Failed: ' + e.name + ' ' + e.message; }
+    const j = await api('translate', word ? { word, sentence: bubble.dataset.text } : { sentence: bubble.dataset.text });
+    box.textContent = word ? `${word}: ${j.english}${j.lemma && j.lemma.toLowerCase()!==word.toLowerCase() ? ' (' + j.lemma + ')' : ''}${j.pos ? ' · ' + j.pos : ''}${j.note ? ' — ' + j.note : ''}` : j.english;
+  } catch (err) { box.textContent = err.message; }
+});
+
+function pickVoice() {
+  const want = LANG[$('dialect').value].toLowerCase(), vs = speechSynthesis.getVoices();
+  return vs.find(v => v.lang.toLowerCase().replace('_','-') === want) || vs.find(v => v.lang.toLowerCase().startsWith('es-mx')) || vs.find(v => v.lang.toLowerCase().startsWith('es'));
+}
+function speak(text) {
+  return new Promise(res => {
+    const u = new SpeechSynthesisUtterance(text), v = pickVoice(); if (v) { u.voice = v; u.lang = v.lang; } else u.lang = LANG[$('dialect').value];
+    u.rate = 0.95;
+    u.onstart = () => { if (tEnd) status('Reply: ' + Math.round(tReply - tEnd) + ' ms to text, ' + Math.round(performance.now() - tEnd) + ' ms to voice'); };
+    u.onend = u.onerror = () => res();
+    speechSynthesis.speak(u);
+  });
+}
+
+function listen() {
+  if (state !== 'listening') return;
+  if (!SR) { status('Speech recognition not available.'); return; }
+  rec = new SR(); rec.lang = LANG[$('dialect').value]; rec.interimResults = true; rec.continuous = false;
+  let bubble = null, finalText = '', got = false;
+  rec.onresult = e => {
+    const a = e.results[e.results.length - 1], t = a[0].transcript.trim(); if (!t) return;
+    if (!bubble) bubble = addMsg('me', '');
+    if (a.isFinal) { got = true; finalText = t; tEnd = performance.now(); setText(bubble, t); } else setText(bubble, t, true);
+  };
+  rec.onerror = e => { if (e.error === 'not-allowed' || e.error === 'service-not-allowed') { status('Microphone blocked. Check Settings.'); state = 'idle'; setButtons(); } };
+  rec.onend = () => {
+    if (state !== 'listening') return;
+    if (got && finalText) turn(finalText); else { if (bubble && !got) bubble.remove(); setTimeout(listen, 250); }
+  };
+  status('Listening...'); try { rec.start(); } catch (e) { setTimeout(listen, 400); }
+}
+
+async function turn(text) {
+  state = 'thinking'; history.push({ role:'user', text }); status('Thinking...');
+  try {
+    const j = await api('chat', { history, dialect: $('dialect').value, rating: RATING });
+    tReply = performance.now(); history.push({ role:'app', text: j.reply });
+    addMsg('app', j.reply); state = 'speaking'; await speak(j.reply);
+  } catch (err) { status(err.message); state = 'idle'; setButtons(); return; }
+  if (state === 'speaking') { state = 'listening'; tEnd = 0; listen(); }
+}
+
+function setButtons() { $('start').disabled = state !== 'idle'; $('pause').disabled = state === 'idle'; $('start').textContent = history.length ? 'Resume' : 'Start'; }
+
+$('start').onclick = async () => {
+  const u = new SpeechSynthesisUtterance(''); u.volume = 0; speechSynthesis.speak(u);
+  try { if ('wakeLock' in navigator) wake = await navigator.wakeLock.request('screen'); } catch (e) {}
+  document.querySelectorAll('.panel').forEach(p => p.remove());
+  if (!history.length) {
+    state = 'thinking'; setButtons(); status('Starting...'); tEnd = 0;
+    try { const j = await api('chat', { history: [], start: true, dialect: $('dialect').value, rating: RATING });
+      history.push({ role:'app', text: j.reply }); addMsg('app', j.reply); state = 'speaking'; setButtons(); await speak(j.reply); }
+    catch (err) { status(err.message); state = 'idle'; setButtons(); return; }
+  }
+  state = 'listening'; setButtons(); listen();
 };
 
-$('b-voice').onclick = () => {
-  const out = $('o-voice'); const u = new SpeechSynthesisUtterance('Hola, ¿cómo estás? Vamos a practicar español.');
-  const v = spanishVoices().find(v => v.lang.toLowerCase()==='es-mx') || spanishVoices()[0];
-  if (v) { u.voice = v; u.lang = v.lang; } else u.lang = 'es-MX';
-  u.onstart = () => out.textContent = 'Speaking with ' + (v ? v.name + ' (' + v.lang + ')' : 'default voice');
-  u.onerror = e => out.textContent = 'Failed: ' + e.error;
-  speechSynthesis.cancel(); speechSynthesis.speak(u);
+$('pause').onclick = async () => {
+  state = 'idle'; try { rec && rec.abort(); } catch (e) {} speechSynthesis.cancel(); if (wake) { wake.release().catch(()=>{}); wake = null; }
+  setButtons();
+  if (!history.some(m => m.role === 'user')) { status('Paused.'); return; }
+  status('Reviewing your Spanish...');
+  const panel = document.createElement('div'); panel.className = 'panel'; panel.innerHTML = '<h3>Review</h3>'; $('log').appendChild(panel);
+  try {
+    const j = await api('review', { history, dialect: $('dialect').value, rating: RATING });
+    status('Paused. Tap Resume to continue.');
+    if (!j.mistakes.length) panel.append('No mistakes found. ');
+    j.mistakes.forEach(m => { const d = document.createElement('div'); d.className = 'mis';
+      const t = document.createElement('span'); t.className = 'type'; t.textContent = m.type;
+      const s = document.createElement('div'); s.className = 'said'; s.textContent = m.said;
+      const f = document.createElement('div'); f.className = 'fix'; f.textContent = m.correct;
+      const w = document.createElement('div'); w.className = 'why'; w.textContent = m.why;
+      d.append(t, s, f, w); panel.append(d); });
+    if ((j.good || []).length) { const g = document.createElement('div'); g.className = 'mis'; g.textContent = 'Good: ' + j.good.join(' '); panel.append(g); }
+  } catch (err) { panel.append(err.message); status('Review failed.'); }
+  $('log').scrollTop = $('log').scrollHeight;
 };
 
-$('b-sr').onclick = () => {
-  const out = $('o-sr');
-  if (!SR) { out.textContent = 'Not available in this browser.'; return; }
-  const r = new SR(); r.lang = 'es-MX'; r.interimResults = true; r.continuous = false;
-  const t0 = performance.now();
-  r.onresult = e => { const a = e.results[e.results.length-1]; out.textContent = (a.isFinal?'Final: ':'Hearing: ') + a[0].transcript + '\nConfidence ' + (a[0].confidence||0).toFixed(2) + ', ' + Math.round(performance.now()-t0) + ' ms'; };
-  r.onerror = e => out.textContent = 'Failed: ' + e.error;
-  r.onend = () => out.textContent += '\n(ended)';
-  out.textContent = 'Listening... say a Spanish sentence.';
-  try { r.start(); } catch (e) { out.textContent = 'Failed: ' + e.message; }
-};
+if ('speechSynthesis' in window) speechSynthesis.getVoices();
+if ('serviceWorker' in navigator) {}
 </script>
 </body>
 </html>
