@@ -50,6 +50,7 @@ Living document. Add rows, never renumber. Change `Status` as work progresses.
 | T-06 | One-tap "save word" from the word popover into my review deck | Added | P1 | Proposed | Feeds M-01 |
 | T-07 | Low-confidence words in my speech are highlighted as possible pronunciation issues | Added | P1 | Proposed | Links to P-01. Safari's recognizer always reports confidence 1.00, so this needs a cloud service |
 | T-08 | Toggle to hide the transcript (listening-only mode) to train my ear | Added | P1 | Proposed | |
+| S-05 | Swear word of the day: a red banner under the tabs; tap to reveal the word, intensity, meaning, how and when natives use it, when not to, and an example sentence I can play, slow it, and tap words in. New word each day per dialect, no repeats (last 80 remembered) | User | P1 | Built, needs iPhone check | Dec 24, build 0.8.0; Worker route /swear. Avoids slurs aimed at groups of people |
 | T-09 | Past transcripts saved, searchable, and re-readable with the same tap-to-translate | Added | P1 | Proposed | |
 
 ## 3. Review and corrections (REV)
@@ -214,3 +215,4 @@ Living document. Add rows, never renumber. Change `Status` as work progresses.
 | 2026-12-24 | Build 0.6.1: voice moved to Aura 2 Spanish via Workers AI + Web Audio with parallel per-sentence generation (faster, no Gemini quota); corrections ignore capitalization, punctuation and accent-only differences (R-10). |
 | 2026-12-24 | Build 0.6.2: Gemini model fallback chain in the Worker, automatic client retry, Retry buttons (U-14). |
 | 2026-12-24 | Build 0.7.0: Translate tab (T-08), tab bar under the header. |
+| 2026-12-24 | Build 0.8.0: swear word of the day banner (S-05). |

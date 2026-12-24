@@ -43,6 +43,9 @@
   .fixbox .why { color:#5b3a52; font-size:14px; }
   .fixbox .lbl { font-size:12px; font-weight:800; text-transform:uppercase; color:var(--mute); letter-spacing:.5px; margin-top:6px; }
   .fixbox .lbl:first-child { margin-top:0; }
+  #sw { display:block; width:calc(100% - 32px); margin:0 16px 8px; font:inherit; font-weight:900; font-size:15px; text-align:left; border:0; border-radius:14px; padding:9px 14px; color:#fff; background:repeating-linear-gradient(135deg,#d62839 0 14px,#b81f30 14px 28px); box-shadow:0 3px 0 #7d1220; }
+  #sw small { display:block; font-weight:600; opacity:.9; font-size:12px; }
+  .chipx { display:inline-block; font-size:12px; font-weight:900; color:#fff; border-radius:99px; padding:1px 10px; margin-right:6px; }
   .tabs { display:flex; gap:8px; padding:0 16px 8px; }
   .tab { flex:1; font:inherit; font-weight:900; font-size:15px; border:0; border-radius:99px; padding:8px; background:rgba(255,255,255,.18); color:#fff; }
   .tab.on { background:var(--sun); color:var(--ink); box-shadow:0 3px 0 #b8860b; }
@@ -100,6 +103,7 @@
   <button id="gear" class="gear">Setup</button>
 </header>
 <div class="tabs"><button class="tab on" id="tab-chat">Conversation</button><button class="tab" id="tab-tr">Translate</button></div>
+<button id="sw"><span id="sw-t">¡Palabrota del día!</span><small id="sw-s">Tap to reveal today's swear word</small></button>
 <div class="view" id="view-chat">
 <div id="log"></div>
 <div id="status">Tap Start. Then tap Speak to talk and Done when you finish. Tap any word or bubble for English.</div>
@@ -128,12 +132,14 @@
   <div class="mute" style="margin-top:12px">Recent events (send me this if something misbehaves)</div><pre id="dbg"></pre>
 </dialog>
 
+<dialog id="swd"><div id="swd-body"></div><button class="btn grey" id="swd-close" style="margin-top:14px">Close</button></dialog>
+
 <dialog id="profile"><div id="p-body"></div><button class="btn grey" id="p-close" style="margin-top:14px">Close</button><div class="mute" id="p-ver" style="margin-top:12px;text-align:center"></div></dialog>
 <div id="cele"><div class="n" id="cele-n"></div><div id="cele-t" style="font-size:22px;margin-top:8px"></div><div style="margin-top:24px;opacity:.8">Tap to continue</div></div>
 
-<script src="profile.js?v=0.7.0"></script>
+<script src="profile.js?v=0.8.0"></script>
 <script>
-const BUILD = '0.7.0';
+const BUILD = '0.8.0';
 const DBG = [], dbg = m => { DBG.push(new Date().toTimeString().slice(0,8) + ' ' + m); if (DBG.length > 120) DBG.shift(); };
 const wurl = () => localStorage.getItem('url') || DEFAULT_URL;
 const $ = id => document.getElementById(id);
@@ -490,6 +496,43 @@ $('tr-go').onclick = async () => {
   } catch (err) { out.append(el('div', 'verdict bad', err.message + ' Tap Translate to try again.')); }
   btn.disabled = false; btn.textContent = 'Translate';
 };
+
+
+/* ---------- swear word of the day ---------- */
+const swKey = () => 'swear:' + new Date().toLocaleDateString('en-CA') + ':' + $('dialect').value;
+const swToday = () => { try { return JSON.parse(LS.get(swKey()) || 'null'); } catch (e) { return null; } };
+function renderSwearBanner() { const j = swToday(); $('sw-t').textContent = j ? '¡Palabrota del día: ' + j.word + '!' : '¡Palabrota del día!'; $('sw-s').textContent = j ? 'Tap to see how to use it' : "Tap to reveal today's swear word"; }
+async function openSwear() {
+  const body = $('swd-body'); body.textContent = ''; if (!$('swd').open) $('swd').showModal();
+  let j = swToday();
+  if (!j) {
+    body.append(el('div', 'mute', 'Finding today\'s word...'));
+    try {
+      let seen = []; try { seen = JSON.parse(LS.get('swearSeen') || '[]'); } catch (e) {}
+      j = await api('swear', { dialect: $('dialect').value, date: new Date().toLocaleDateString('en-CA'), seen });
+      if (!j.word) throw new Error('No word came back.');
+      LS.set(swKey(), JSON.stringify(j)); seen.push(j.word); LS.set('swearSeen', JSON.stringify(seen.slice(-80)));
+    } catch (err) { body.textContent = ''; body.append(el('div', 'verdict bad', err.message)); const rb = el('button', 'btn', 'Try again'); rb.onclick = openSwear; body.append(rb); return; }
+    renderSwearBanner();
+  }
+  body.textContent = '';
+  const col = { mild:'#00a896', medium:'#e8870e', strong:'#d62839' }[j.intensity] || '#8a6f80';
+  const h = el('div', null); h.append(el('div', 'big', j.word)); body.append(el('div', 'mute', 'Swear word of the day'), h);
+  const tags = el('div'); tags.style.margin = '6px 0';
+  const ch = el('span', 'chipx', (j.intensity || '').toUpperCase()); ch.style.background = col; tags.append(ch);
+  if (j.type) tags.append(el('span', 'chip', j.type)); if (j.region) tags.append(el('span', 'mute', j.region)); body.append(tags);
+  if (j.pronunciation) body.append(el('div', 'mute', 'Say it: ' + j.pronunciation));
+  body.append(el('h3', null, 'Means'), el('div', null, j.meaning || ''));
+  body.append(el('h3', null, 'How to use it'), el('div', null, j.how || ''));
+  body.append(el('h3', null, 'Example'));
+  const bub = addMsg('app', j.example_es || '', body); bub.style.maxWidth = '100%'; bub.insertBefore(el('span', 'en', j.example_en || ''), bub.querySelector('.tools'));
+  if (j.avoid) body.append(el('h3', null, 'When not to'), el('div', null, j.avoid));
+  unlockVoice();
+}
+$('sw').onclick = openSwear; $('swd-close').onclick = () => { stopVoice(); $('swd').close(); };
+$('swd').addEventListener('click', e => { if (e.target.closest('#swd-body')) bubbleClick(e); });
+$('swd').addEventListener('close', stopVoice);
+$('dialect').addEventListener('change', renderSwearBanner); renderSwearBanner();
 
 /* ---------- level up ---------- */
 function celebrate(from, to) {

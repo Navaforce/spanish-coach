@@ -157,6 +157,15 @@ Rules: ok and mistakes only apply when the learner wrote Spanish (set ok to true
     return JSON.parse(out);
   },
 
+  async swear(env, b) {
+    const seen = (b.seen || []).slice(-60).map(w => String(w).slice(0, 40)).join(', ');
+    const system = `You are a Spanish teacher who teaches adult learners the profanity and vulgar slang they will hear and want to understand. Dialect target: ${DIALECTS[b.dialect] || DIALECTS.mexico}. Reply with JSON only.`;
+    const ask = `Pick one real swear word or vulgar slang expression that is genuinely common in this dialect. Date for variety: ${String(b.date || '').slice(0, 10)}. Choose different words over time and vary the intensity from mild to strong.${seen ? ' Do NOT pick any of these already taught: ' + seen + '.' : ''} Avoid slurs aimed at race, ethnicity, religion, disability or sexual orientation; pick ordinary profanity and insults a learner will hear in daily life.
+JSON: {"word":"the word or expression","pronunciation":"simple English-speaker respelling with stress in capitals","type":"noun|verb|interjection|adjective|phrase","intensity":"mild|medium|strong","region":"where it is most used","meaning":"plain English meaning and literal sense if different","how":"two or three sentences in English on how and when natives use it: tone, grammar, who says it to whom","example_es":"one natural example sentence in Spanish using it","example_en":"English translation of the example","avoid":"one sentence in English on when not to use it"}`;
+    const out = await gemini(env, { system, contents: [{ role: 'user', parts: [{ text: ask }] }], json: true, maxTokens: 900, temperature: 0.9 });
+    return JSON.parse(out);
+  },
+
   async translate(env, b) {
     const word = b.word ? String(b.word).slice(0, 60) : null;
     const sentence = String(b.sentence || '').slice(0, 500);
