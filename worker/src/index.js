@@ -75,6 +75,26 @@ const handlers = {
     return JSON.parse(out);
   },
 
+  async profile_get(env) {
+    const raw = await env.PROFILE.get('profile');
+    return { profile: raw ? JSON.parse(raw) : null, savedAt: Number(await env.PROFILE.get('savedAt')) || 0 };
+  },
+
+  async profile_put(env, b) {
+    const next = b && b.profile;
+    if (!next || typeof next.rating !== 'number') throw new Error('Bad profile');
+    const text = JSON.stringify(next);
+    if (text.length > 400000) throw new Error('Profile too large');
+    const cur = await env.PROFILE.get('profile');
+    if (cur) {
+      if (JSON.parse(cur).rating > next.rating) return { saved: false, reason: 'Stored profile has a higher rating; not overwritten.' };
+      await env.PROFILE.put('profile_prev', cur);
+    }
+    await env.PROFILE.put('profile', text);
+    await env.PROFILE.put('savedAt', String(Date.now()));
+    return { saved: true };
+  },
+
   async translate(env, b) {
     const word = b.word ? String(b.word).slice(0, 60) : null;
     const sentence = String(b.sentence || '').slice(0, 500);

@@ -91,7 +91,8 @@
 <dialog id="setup">
   <strong>Setup (stored only on this phone)</strong>
   <label>Worker URL<input id="s-url" placeholder="https://spanish-coach-proxy.xxx.workers.dev" autocapitalize="off" autocorrect="off"></label>
-  <label>Install token<input id="s-tok" type="password" autocapitalize="off" autocorrect="off"></label>
+  <input type="text" name="username" value="spanish-coach" autocomplete="username" hidden>
+  <label>Install token<input id="s-tok" name="token" type="password" autocomplete="current-password" autocapitalize="off" autocorrect="off"></label>
   <button class="btn" id="s-save">Save</button> <button class="btn grey" id="s-close">Close</button>
   <div class="mute" style="margin-top:12px">Recent events (send me this if something misbehaves)</div><pre id="dbg"></pre>
 </dialog>
@@ -99,18 +100,37 @@
 <dialog id="profile"><div id="p-body"></div><button class="btn grey" id="p-close" style="margin-top:14px">Close</button><div class="mute" id="p-ver" style="margin-top:12px;text-align:center"></div></dialog>
 <div id="cele"><div class="n" id="cele-n"></div><div id="cele-t" style="font-size:22px;margin-top:8px"></div><div style="margin-top:24px;opacity:.8">Tap to continue</div></div>
 
-<script src="profile.js?v=0.5.0"></script>
+<script src="profile.js?v=0.5.1"></script>
 <script>
-const BUILD = '0.5.0';
+const BUILD = '0.5.1';
 const DBG = [], dbg = m => { DBG.push(new Date().toTimeString().slice(0,8) + ' ' + m); if (DBG.length > 120) DBG.shift(); };
+const wurl = () => localStorage.getItem('url') || DEFAULT_URL;
 const $ = id => document.getElementById(id);
+const DEFAULT_URL = 'https://spanish-coach-proxy.navaforce-dive.workers.dev';
 const LS = { get:k=>localStorage.getItem(k)||'', set:(k,v)=>localStorage.setItem(k,v) };
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 const LANG = { mexico:'es-MX', florida:'es-US', central:'es-MX' };
 const TIERS = ['#cfe9da','#9be0b5','#6fd08f','#f2c94c','#f2994a','#eb5757'];
+{ const m = location.hash.match(/[#&]t=([0-9a-f]{16,})/i); if (m) { LS.set('tok', m[1]); window.history.replaceState(null, '', location.pathname + location.search); } }
 let P = Profile.load(LS.get('profile'));
-const saveP = () => LS.set('profile', JSON.stringify(P));
+const isFresh = o => !o.sessions && !(o.log || []).length && !o.spoken;
+let pushT = null, lastBackup = LS.get('backupAt');
+const saveP = () => { LS.set('profile', JSON.stringify(P)); clearTimeout(pushT); pushT = setTimeout(pushProfile, 1500); };
+async function pushProfile() {
+  if (isFresh(P) || !LS.get('tok')) return;
+  try { const j = await api('profile_put', { profile: P }); if (j.saved) { lastBackup = String(Date.now()); LS.set('backupAt', lastBackup); dbg('cloud backup saved'); } else dbg('cloud backup skipped: ' + j.reason); } catch (e) { dbg('cloud backup failed ' + e.message); }
+}
+async function pullProfile() {
+  if (!LS.get('tok')) return;
+  try {
+    const j = await api('profile_get', {});
+    if (j.profile && (isFresh(P) || j.profile.rating > P.rating)) {
+      P = Profile.load(JSON.stringify(j.profile)); LS.set('profile', JSON.stringify(P)); renderAvatar(); status('Restored your progress from the cloud backup: ' + P.rating.toFixed(1)); dbg('restored from cloud');
+    } else if (!isFresh(P)) pushProfile();
+  } catch (e) { dbg('cloud restore failed ' + e.message); }
+}
+try { navigator.storage && navigator.storage.persist && navigator.storage.persist(); } catch (e) {}
 let history = [], reviewedUpTo = 0, focus = '', sessionStart = 0;
 let state = 'idle', rec = null, wake = null, tEnd = 0, tReply = 0, curS = null;
 
@@ -122,15 +142,15 @@ renderAvatar();
 
 $('dialect').value = LS.get('dialect') || 'mexico';
 $('dialect').onchange = () => LS.set('dialect', $('dialect').value);
-$('gear').onclick = () => { $('dbg').textContent = DBG.slice(-40).join('\n'); $('s-url').value = LS.get('url'); $('s-tok').value = LS.get('tok'); $('setup').showModal(); };
+$('gear').onclick = () => { $('dbg').textContent = DBG.slice(-40).join('\n'); $('s-url').value = wurl(); $('s-tok').value = LS.get('tok'); $('setup').showModal(); };
 $('s-close').onclick = () => $('setup').close();
-$('s-save').onclick = () => { LS.set('url', $('s-url').value.trim().replace(/\/$/,'')); LS.set('tok', $('s-tok').value.trim()); $('setup').close(); };
+$('s-save').onclick = () => { LS.set('url', ($('s-url').value.trim() || DEFAULT_URL).replace(/\/$/,'')); LS.set('tok', $('s-tok').value.trim()); $('setup').close(); pullProfile(); };
 
 const status = t => $('status').textContent = t;
 
 async function api(route, body) {
-  if (!LS.get('url') || !LS.get('tok')) { $('gear').click(); throw new Error('Open Setup and enter the Worker URL and token.'); }
-  const r = await fetch(LS.get('url') + '/' + route, { method:'POST', headers:{ 'content-type':'application/json', 'x-install-token':LS.get('tok') }, body: JSON.stringify(body) });
+  if (!LS.get('tok')) { $('gear').click(); throw new Error('Open Setup and enter the install token.'); }
+  const r = await fetch(wurl() + '/' + route, { method:'POST', headers:{ 'content-type':'application/json', 'x-install-token':LS.get('tok') }, body: JSON.stringify(body) });
   const j = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error(j.error || ('HTTP ' + r.status));
   return j;
@@ -388,13 +408,14 @@ function openProfile() {
   b.append(el('h3', null, 'Backup'));
   const ex = el('button', 'btn small', 'Export'); ex.onclick = async () => { const txt = JSON.stringify(P); try { await navigator.clipboard.writeText(txt); status('Backup copied. Paste it into Notes.'); } catch (e) { prompt('Copy this backup:', txt); } };
   const im = el('button', 'btn small grey', 'Import'); im.style.marginLeft = '8px'; im.onclick = () => { const t = prompt('Paste a backup:'); if (!t) return; try { const o = JSON.parse(t); if (typeof o.rating !== 'number') throw 0; P = Profile.load(t); saveP(); renderAvatar(); openProfile(); } catch (e) { alert('That is not a valid backup.'); } };
-  b.append(ex, im); $('p-ver').textContent = 'Build ' + BUILD;
+  b.append(ex, im); $('p-ver').textContent = 'Build ' + BUILD + ' · cloud backup ' + (lastBackup ? new Date(Number(lastBackup)).toLocaleString() : 'not saved yet');
   if (!$('profile').open) $('profile').showModal();
 }
 $('avatar').onclick = openProfile;
 $('p-close').onclick = () => $('profile').close();
 
 if ('speechSynthesis' in window) speechSynthesis.getVoices();
+pullProfile();
 </script>
 </body>
 </html>
