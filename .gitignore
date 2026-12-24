@@ -1,0 +1,8 @@
+.DS_Store
+.env
+.env.*
+*.wav
+*.m4a
+node_modules/
+.wrangler/
+.dev.vars
