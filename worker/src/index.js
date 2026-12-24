@@ -69,7 +69,7 @@ const handlers = {
   async check(env, b) {
     const sentence = String(b.sentence || '').slice(0, 400);
     const prev = String(b.prev || '').slice(0, 300);
-    const system = `You are a Spanish teacher checking ONE sentence an English-speaking learner just said aloud (level ${b.rating || 47.5} on the Duolingo Spanish score). Dialect target: ${DIALECTS[b.dialect] || DIALECTS.mexico}. The sentence comes from speech recognition, so ignore missing punctuation, capitalization and accent marks unless the wrong accent changes the meaning. Regional slang that is correct for the dialect is fine. Reply with JSON only.`;
+    const system = `You are a Spanish teacher checking ONE sentence an English-speaking learner just said aloud (level ${b.rating || 47.5} on the Duolingo Spanish score). Dialect target: ${DIALECTS[b.dialect] || DIALECTS.mexico}. The sentence comes from speech recognition, so ignore punctuation, capitalization and accent marks completely (never mention them, never list them as mistakes, and write "corrected" in lowercase without punctuation unless a word is a proper name) unless a wrong accent changes the meaning. Regional slang that is correct for the dialect is fine. Reply with JSON only.`;
     const ask = `${prev ? 'The partner had just said: "' + prev + '"\n' : ''}Learner said: "${sentence}"\n\nJSON: {"ok":true or false,"corrected":"the complete corrected sentence, or the same sentence if ok","mistakes":[{"said":"exact words the learner said","correct":"the corrected words","why":"one or two sentences in English explaining the rule","type":"tense|agreement|ser-estar|por-para|subjunctive|preposition|word-choice|false-friend|register|other"}]}. Set ok to true and mistakes to [] when the sentence is acceptable. Do not flag style preferences.`;
     const out = await gemini(env, { system, contents: [{ role: 'user', parts: [{ text: ask }] }], json: true, maxTokens: 600, temperature: 0.1 });
     return JSON.parse(out);
@@ -98,6 +98,18 @@ const handlers = {
   async tts(env, b) {
     const text = String(b.text || '').slice(0, 500);
     if (!text) throw new Error('No text');
+    if (b.engine !== 'gemini' && env.AI) {
+      try {
+        const speaker = b.dialect === 'florida' ? 'aquila' : b.dialect === 'central' ? 'selena' : 'estrella';
+        const out = await env.AI.run('@cf/deepgram/aura-2-es', { text, speaker, encoding: 'mp3' });
+        const buf = await new Response(out).arrayBuffer();
+        if (buf.byteLength > 500) {
+          let bin = ''; const u8 = new Uint8Array(buf);
+          for (let i = 0; i < u8.length; i += 0x8000) bin += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000));
+          return { audio: btoa(bin), format: 'mp3', model: 'aura-2-es' };
+        }
+      } catch (e) { if (b.engine === 'aura') throw e; }
+    }
     const models = [b.model, env.TTS_MODEL, 'gemini-3.5-flash-preview-tts', 'gemini-2.5-flash-preview-tts', 'gemini-2.5-pro-preview-tts'].filter(Boolean);
     let last = '';
     for (const model of models) {
@@ -131,7 +143,7 @@ const handlers = {
 
   async review(env, b) {
     const learner = (b.history || []).filter(m => m.role === 'user').map(m => m.text);
-    const system = `You are a Spanish teacher reviewing what an English-speaking learner said (level ${b.rating || 47.5} on the Duolingo Spanish score). Dialect target: ${DIALECTS[b.dialect] || DIALECTS.mexico}. The lines come from speech recognition, so ignore missing punctuation, capitalization and accent marks unless the wrong accent changes the meaning. Reply with JSON only.`;
+    const system = `You are a Spanish teacher reviewing what an English-speaking learner said (level ${b.rating || 47.5} on the Duolingo Spanish score). Dialect target: ${DIALECTS[b.dialect] || DIALECTS.mexico}. The lines come from speech recognition, so ignore punctuation, capitalization and accent marks completely (never mention or list them as mistakes) unless a wrong accent changes the meaning. Reply with JSON only.`;
     const ask = `Learner lines:\n${learner.map((t, i) => `${i + 1}. ${t}`).join('\n')}\n\nList every real mistake. JSON: {"mistakes":[{"said":"exact words the learner said","correct":"corrected version","why":"one or two sentences in English explaining the rule","type":"tense|agreement|ser-estar|por-para|subjunctive|preposition|word-choice|false-friend|register|other"}],"good":["one or two things done well, in English"],"new_words":["Spanish words or phrases the learner used well"],"performance":<integer 1-10>,"reason":"one sentence in English naming the strongest evidence for the performance score","dimensions":{"grammar":<1-10>,"vocabulary":<1-10>,"fluency":<1-10>,"complexity":<1-10>}}. If there are no mistakes, return an empty mistakes list. performance and each dimension are integers from 1 to 10 where 4 means exactly what you would expect from a learner at the stated level, 7 means clearly above that level, 2 means clearly below. Judge only from these lines; with fewer than 4 lines stay between 3 and 5.`;
     const out = await gemini(env, { system, contents: [{ role: 'user', parts: [{ text: ask }] }], json: true, maxTokens: 1500, temperature: 0.2 });
     return JSON.parse(out);

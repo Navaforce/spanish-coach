@@ -101,9 +101,9 @@
 <dialog id="profile"><div id="p-body"></div><button class="btn grey" id="p-close" style="margin-top:14px">Close</button><div class="mute" id="p-ver" style="margin-top:12px;text-align:center"></div></dialog>
 <div id="cele"><div class="n" id="cele-n"></div><div id="cele-t" style="font-size:22px;margin-top:8px"></div><div style="margin-top:24px;opacity:.8">Tap to continue</div></div>
 
-<script src="profile.js?v=0.6.0"></script>
+<script src="profile.js?v=0.6.1"></script>
 <script>
-const BUILD = '0.6.0';
+const BUILD = '0.6.1';
 const DBG = [], dbg = m => { DBG.push(new Date().toTimeString().slice(0,8) + ' ' + m); if (DBG.length > 120) DBG.shift(); };
 const wurl = () => localStorage.getItem('url') || DEFAULT_URL;
 const $ = id => document.getElementById(id);
@@ -216,43 +216,45 @@ function phoneSay(text, rate) {
   if (speechSynthesis.speaking || speechSynthesis.pending) { speechSynthesis.cancel(); return sleep(150).then(() => speak(text, rate)); }
   return speak(text, rate);
 }
-const voiceEl = new Audio(); voiceEl.setAttribute('playsinline', '');
-const SILENT = 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAESsAABErAAABAAgAZGF0YQAAAAA=';
-const audioCache = new Map(); let sayId = 0;
+const audioCache = new Map(); let sayId = 0, ctx = null, curSrc = null;
 const voiceMode = () => LS.get('voice') || 'studio';
-function stopVoice() { sayId++; try { voiceEl.pause(); } catch (e) {} try { speechSynthesis.cancel(); } catch (e) {} }
-function wavUrl(b64) {
-  const bin = atob(b64), n = bin.length, buf = new ArrayBuffer(44 + n), v = new DataView(buf), w = (o, t) => { for (let i = 0; i < t.length; i++) v.setUint8(o + i, t.charCodeAt(i)); };
-  w(0, 'RIFF'); v.setUint32(4, 36 + n, true); w(8, 'WAVEfmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true); v.setUint32(24, 24000, true); v.setUint32(28, 48000, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true); w(36, 'data'); v.setUint32(40, n, true);
-  const u8 = new Uint8Array(buf); for (let i = 0; i < n; i++) u8[44 + i] = bin.charCodeAt(i);
-  return URL.createObjectURL(new Blob([buf], { type: 'audio/wav' }));
-}
-async function getVoiceUrl(text) {
+const getCtx = () => ctx || (ctx = new (window.AudioContext || window.webkitAudioContext)());
+async function wakeAudio() { try { const c = getCtx(); if (c.state !== 'running') await Promise.race([c.resume(), sleep(600)]); return c.state === 'running'; } catch (e) { return false; } }
+function stopVoice() { sayId++; try { curSrc && curSrc.stop(); } catch (e) {} curSrc = null; try { speechSynthesis.cancel(); } catch (e) {} }
+async function getBuffer(text) {
   const k = $('dialect').value + '|' + text; if (audioCache.has(k)) return audioCache.get(k);
-  const j = await api('tts', { text, dialect: $('dialect').value }); const url = wavUrl(j.pcm);
-  audioCache.set(k, url); if (audioCache.size > 40) audioCache.delete(audioCache.keys().next().value); return url;
+  const pr = (async () => {
+    const j = await api('tts', { text, dialect: $('dialect').value }), c = getCtx();
+    if (j.audio) { const bin = atob(j.audio), u8 = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i); return c.decodeAudioData(u8.buffer); }
+    const bin = atob(j.pcm), n = bin.length >> 1, buf = c.createBuffer(1, n, 24000), ch = buf.getChannelData(0);
+    for (let i = 0; i < n; i++) { const v = bin.charCodeAt(2 * i) | (bin.charCodeAt(2 * i + 1) << 8); ch[i] = (v > 32767 ? v - 65536 : v) / 32768; }
+    return buf;
+  })();
+  audioCache.set(k, pr); pr.catch(() => audioCache.delete(k)); if (audioCache.size > 60) audioCache.delete(audioCache.keys().next().value);
+  return pr;
 }
-function playUrl(url, rate) {
-  return new Promise(res => {
-    voiceEl.onended = () => { dbg('voice end'); res(); };
-    voiceEl.onerror = () => { dbg('voice element error'); status('Sound error. Check volume and the silent switch.'); res(); };
-    voiceEl.onplaying = () => { dbg('voice playing'); status(''); };
-    voiceEl.src = url; voiceEl.defaultPlaybackRate = rate; voiceEl.playbackRate = rate;
-    voiceEl.play().catch(e => { dbg('voice play blocked ' + e.name); status('Sound was blocked. Tap Play again.'); res(); });
+function playBuf(buf, rate) {
+  return new Promise(async res => {
+    if (!(await wakeAudio())) { dbg('audio context not running'); status('Sound is blocked. Tap Play on a bubble.'); return res(); }
+    const c = getCtx(), src = c.createBufferSource(); src.buffer = buf; src.playbackRate.value = rate; src.connect(c.destination); curSrc = src;
+    src.onended = () => { dbg('voice end'); res(); };
+    status(''); dbg('voice playing'); src.start(0);
   });
 }
 async function say(text, rate) {
   if (voiceMode() === 'studio') {
     const id = ++sayId; audioMode('playback');
+    const parts = (text.match(/[^.!?]+[.!?]*/g) || [text]).map(t => t.trim()).filter(Boolean).slice(0, 4);
     try {
-      status('Preparing voice...'); const url = await getVoiceUrl(text);
-      if (id !== sayId) return;
-      await playUrl(url, (rate || 0.95) < 0.8 ? 0.7 : 1); return;
+      status('Preparing voice...'); const bufs = parts.map(getBuffer); bufs.forEach(p => p.catch(() => {}));
+      for (const p of bufs) { const buf = await p; if (id !== sayId) return; await playBuf(buf, (rate || 0.95) < 0.8 ? 0.8 : 1); if (id !== sayId) return; }
+      return;
     } catch (e) { dbg('studio voice failed ' + e.message); if (id !== sayId) return; status('Studio voice unavailable, using the phone voice.'); }
   }
   return phoneSay(text, rate);
 }
-function unlockVoice() { try { voiceEl.src = SILENT; voiceEl.play().catch(() => {}); } catch (e) {} try { const u = new SpeechSynthesisUtterance(' '); u.volume = 0; speechSynthesis.speak(u); dbg('voice unlocked'); } catch (e) {} }
+function unlockVoice() { wakeAudio().then(() => { try { const c = getCtx(), s = c.createBufferSource(); s.buffer = c.createBuffer(1, 1, 22050); s.connect(c.destination); s.start(0); } catch (e) {} }); try { const u = new SpeechSynthesisUtterance(' '); u.volume = 0; speechSynthesis.speak(u); } catch (e) {} dbg('voice unlocked'); }
+document.addEventListener('pointerdown', () => { wakeAudio(); }, true);
 document.addEventListener('pointerdown', unlockVoice, { once: true });
 async function replay(text, rate) {
   if (state === 'listening' || state === 'thinking') { status('Tap Done first, then play.'); return; }
@@ -313,18 +315,20 @@ async function finish(s) {
   tEnd = s.lastAt || performance.now(); setText(s.bubble, text); checkSentence(s.bubble, text); turn(text);
 }
 
+const norm = t => String(t || '').toLowerCase().replace(/ñ/g, '#').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^\p{L}\p{N}# ]/gu, ' ').replace(/\s+/g, ' ').trim();
+const realMistakes = ms => (ms || []).filter(m => m && m.correct && norm(m.said) !== norm(m.correct));
 /* ---------- per-sentence check: red ! on a bubble with mistakes ---------- */
 async function checkSentence(bubble, text) {
   const prev = (history.slice().reverse().find(m => m.role === 'app') || {}).text || '';
   const fl = el('button', 'flag wait', '·'); fl.setAttribute('aria-label', 'Checking'); bubble.appendChild(fl);
   try {
     const j = await api('check', { sentence: text, prev, dialect: $('dialect').value, rating: P.rating });
-    const ms = (j.mistakes || []).filter(m => m && m.correct);
-    if (j.ok !== false && !ms.length) { fl.className = 'flag good'; fl.textContent = '✓'; fl.setAttribute('aria-label', 'No mistakes'); return; }
+    const ms = realMistakes(j.mistakes);
+    if (!ms.length) { fl.className = 'flag good'; fl.textContent = '✓'; fl.setAttribute('aria-label', 'No mistakes'); return; }
     fl.className = 'flag'; fl.textContent = '!'; fl.setAttribute('aria-label', 'Show correction');
     const box = el('div', 'fixbox'); box.hidden = true;
     box.append(el('div', 'lbl', 'You said'), el('div', 'said', text));
-    box.append(el('div', 'lbl', 'Say it like this'), el('div', 'fix', j.corrected || text));
+    box.append(el('div', 'lbl', 'Say it like this'), el('div', 'fix', j.corrected || ms.map(m => m.correct).join(' … ')));
     ms.forEach(m => { const r = el('div', 'mis'); r.append(el('span', 'chip', Profile.LABELS[m.type] || m.type || 'Other'), el('span', 'said', m.said), document.createTextNode(' → '), el('span', 'fix', m.correct), el('div', 'why', m.why)); box.append(r); });
     bubble.insertBefore(box, bubble.querySelector('.tools')); bubble._fix = box;
   } catch (err) { fl.remove(); dbg('check failed ' + err.message); }
@@ -388,7 +392,7 @@ $('pause').onclick = async () => {
     const before = P.rating, res = Profile.applyReview(P, j, lines.length, Date.now(), nWords);
     reviewedUpTo = history.length; saveP(); renderAvatar();
     status('Paused. Tap Resume to continue, or start a new conversation below.');
-    const mistakes = j.mistakes || [];
+    j.mistakes = realMistakes(j.mistakes); const mistakes = j.mistakes;
     if (!mistakes.length) panel.append('No mistakes found. ');
     mistakes.forEach(m => { const d = el('div', 'mis');
       d.append(el('span', 'chip', Profile.LABELS[m.type] || m.type), el('div', 'said', m.said), el('div', 'fix', m.correct), el('div', 'why', m.why)); panel.append(d); });
