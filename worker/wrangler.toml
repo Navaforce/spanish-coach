@@ -4,7 +4,7 @@ compatibility_date = "2026-12-01"
 
 [vars]
 ALLOWED_ORIGINS = "https://navaforce.github.io"
-GEMINI_MODEL = "gemini-2.5-flash"
+GEMINI_MODEL = "gemini-3.5-flash-lite"
 
 # Secrets (never in this file): GEMINI_API_KEY, INSTALL_TOKEN
 # wrangler secret put GEMINI_API_KEY
