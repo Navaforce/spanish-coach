@@ -1,0 +1,98 @@
+const DIALECTS = {
+  mexico: 'Mexican Spanish (usted/tú, ustedes; light Mexican slang such as "órale", "chido", "qué onda", "no manches" when it fits the level)',
+  florida: 'Miami and Florida Spanish (a mix of Cuban, Colombian, Venezuelan and Puerto Rican speakers; tú, ustedes; light slang such as "asere", "chévere", "qué bolá", "parcero" when it fits the level)',
+  central: 'Central American Spanish (Guatemala, Honduras, Costa Rica, Belize; use tú/usted and ustedes, never vosotros; light slang such as "pura vida", "chilero", "cipote", "maje" when it fits the level)'
+};
+
+function cors(env, req) {
+  const origin = req.headers.get('Origin') || '';
+  const allowed = (env.ALLOWED_ORIGINS || '').split(',').map(s => s.trim());
+  const ok = allowed.includes(origin);
+  return {
+    ok,
+    headers: {
+      'Access-Control-Allow-Origin': ok ? origin : allowed[0] || '',
+      'Access-Control-Allow-Headers': 'content-type,x-install-token',
+      'Access-Control-Allow-Methods': 'POST,OPTIONS',
+      'Vary': 'Origin'
+    }
+  };
+}
+
+async function gemini(env, { system, contents, json, maxTokens, temperature }) {
+  const model = env.GEMINI_MODEL || 'gemini-2.5-flash';
+  const generationConfig = { temperature: temperature ?? 0.8, maxOutputTokens: maxTokens || 300 };
+  if (json) generationConfig.responseMimeType = 'application/json';
+  if (model.includes('2.5-flash')) generationConfig.thinkingConfig = { thinkingBudget: 0 };
+  const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', 'x-goog-api-key': env.GEMINI_API_KEY },
+    body: JSON.stringify({ systemInstruction: { parts: [{ text: system }] }, contents, generationConfig })
+  });
+  if (!r.ok) throw new Error('Gemini ' + r.status + ': ' + (await r.text()).slice(0, 300));
+  const j = await r.json();
+  const text = (j.candidates?.[0]?.content?.parts || []).map(p => p.text || '').join('').trim();
+  if (!text) throw new Error('Empty reply from Gemini');
+  return text;
+}
+
+function toContents(history, start) {
+  const c = (history || []).map(m => ({ role: m.role === 'user' ? 'user' : 'model', parts: [{ text: String(m.text || '').slice(0, 1000) }] }));
+  if (start || !c.length) c.unshift({ role: 'user', parts: [{ text: '(Empieza la conversación con un saludo corto y una pregunta.)' }] });
+  if (c[0].role !== 'user') c.unshift({ role: 'user', parts: [{ text: '(Empieza la conversación.)' }] });
+  return c.slice(-24);
+}
+
+function chatSystem(dialect, rating) {
+  return `You are a warm, patient Spanish conversation partner for an English-speaking learner whose speaking level is ${rating} on the Duolingo Spanish score scale (roughly lower intermediate). Speak only Spanish.
+Dialect: ${DIALECTS[dialect] || DIALECTS.mexico}.
+Rules: reply in 1 or 2 short sentences, then ask one easy follow-up question so the learner talks most of the time. Use vocabulary and grammar slightly above the learner's level, mostly present, preterite and near future. If the learner makes a mistake, quietly use the correct form in your reply without pointing it out. If the learner mixes in English, understand it and say the Spanish word naturally. If the learner says they don't know how to say something, give the phrase and ask them to repeat it. Topics the learner enjoys: diving, spearfishing, boats, travel, food. Output plain spoken text only: no markdown, no emojis, no stage directions.`;
+}
+
+const handlers = {
+  async chat(env, b) {
+    const reply = await gemini(env, {
+      system: chatSystem(b.dialect, b.rating || 47.5),
+      contents: toContents(b.history, b.start),
+      maxTokens: 150
+    });
+    return { reply };
+  },
+
+  async translate(env, b) {
+    const word = b.word ? String(b.word).slice(0, 60) : null;
+    const sentence = String(b.sentence || '').slice(0, 500);
+    const system = 'You translate Spanish to English for a learner. Reply with JSON only.';
+    const ask = word
+      ? `Sentence: "${sentence}"\nGive the meaning of the word "${word}" as used in this sentence. JSON: {"english": "short meaning in context", "lemma": "dictionary form", "pos": "part of speech", "note": "one short usage or slang note, or empty"}`
+      : `Translate to natural English. If it contains regional slang, keep the meaning, not word for word. Sentence: "${sentence}"\nJSON: {"english": "..."}`;
+    const out = await gemini(env, { system, contents: [{ role: 'user', parts: [{ text: ask }] }], json: true, maxTokens: 200, temperature: 0.2 });
+    return JSON.parse(out);
+  },
+
+  async review(env, b) {
+    const learner = (b.history || []).filter(m => m.role === 'user').map(m => m.text);
+    const system = `You are a Spanish teacher reviewing what an English-speaking learner said (level ${b.rating || 47.5} on the Duolingo Spanish score). Dialect target: ${DIALECTS[b.dialect] || DIALECTS.mexico}. The lines come from speech recognition, so ignore missing punctuation, capitalization and accent marks unless the wrong accent changes the meaning. Reply with JSON only.`;
+    const ask = `Learner lines:\n${learner.map((t, i) => `${i + 1}. ${t}`).join('\n')}\n\nList every real mistake. JSON: {"mistakes":[{"said":"exact words the learner said","correct":"corrected version","why":"one or two sentences in English explaining the rule","type":"tense|agreement|ser-estar|por-para|subjunctive|preposition|word-choice|false-friend|register|other"}],"good":["one or two things done well, in English"],"new_words":["Spanish words or phrases the learner used well"]}. If there are no mistakes, return an empty mistakes list.`;
+    const out = await gemini(env, { system, contents: [{ role: 'user', parts: [{ text: ask }] }], json: true, maxTokens: 1200, temperature: 0.2 });
+    return JSON.parse(out);
+  }
+};
+
+export default {
+  async fetch(req, env) {
+    const c = cors(env, req);
+    if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: c.headers });
+    const json = (obj, status = 200) => new Response(JSON.stringify(obj), { status, headers: { ...c.headers, 'content-type': 'application/json' } });
+    if (req.method !== 'POST') return json({ error: 'POST only' }, 405);
+    if (!c.ok) return json({ error: 'Origin not allowed' }, 403);
+    if (!env.INSTALL_TOKEN || req.headers.get('x-install-token') !== env.INSTALL_TOKEN) return json({ error: 'Bad install token' }, 401);
+    const name = new URL(req.url).pathname.replace(/^\//, '');
+    if (!handlers[name]) return json({ error: 'Unknown route' }, 404);
+    try {
+      return json(await handlers[name](env, await req.json()));
+    } catch (e) {
+      return json({ error: String(e.message || e) }, 502);
+    }
+  }
+};

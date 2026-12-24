@@ -152,10 +152,10 @@ Living document. Add rows, never renumber. Change `Status` as work progresses.
 |---|---|---|---|---|---|
 | X-01 | Front end served from GitHub Pages over HTTPS | User | P0 | Proposed | |
 | X-02 | No API keys in the page. A thin proxy holds keys and issues short-lived tokens | Added | P0 | Proposed | |
-| X-03 | Choose the speech pipeline by spike test on my iPhone: speech-to-speech model versus speech-to-text, LLM, text-to-speech chain | Added | P0 | Proposed | Decide on latency, Spanish quality, cost |
+| X-03 | Free-first pipeline: Safari speech recognition, Gemini free tier through the proxy, iPhone voice (Paulina). Paid real-time voice stays an upgrade path if latency or quality is not good enough | Added | P0 | In progress | Decided Dec 24. Worker and conversation page v0.1 written; needs your Google AI Studio key |
 | X-04 | Do not rely on Safari's built-in speech recognition alone | Added | P0 | Proposed | On-device test Dec 23: it works in es-MX and transcribes well, but gives no usable confidence. Fine as a free fallback |
 | X-05 | Capture my audio per turn on the phone for later pronunciation scoring and replay | Added | P0 | Proposed | |
-| X-06 | Hard monthly cap of $20 (about $0.65 per day), plus per-session cap, enforced in the proxy with an automatic stop and a warning at 80% | Added | P0 | Approved | Budget set by you. Cost per hour decides pipeline in X-03 |
+| X-06 | Spend cap. Free-first: use a Google key with billing not enabled, so $0 is the ceiling. If we move to a paid voice service: hard $20 per month cap in the proxy with a warning at 80% | Added | P0 | Approved | $20 budget kept for the paid upgrade only |
 | X-07 | Progress data stored locally, with JSON export and optional cloud backup | Added | P1 | Proposed | Supabase is already used in the workout tracker |
 | X-08 | Voice data consent, retention setting and delete-all | Added | P1 | Proposed | |
 | X-09 | Provider abstraction so speech, language and voice vendors can be swapped | Added | P1 | Proposed | |
@@ -191,5 +191,6 @@ Living document. Add rows, never renumber. Change `Status` as work progresses.
 |---|---|
 | 2026-12-23 | Created. 11 user requirements captured, the rest proposed. |
 | 2026-12-23 | iPhone device check in Safari: mic, recording (AAC), es-MX voice Paulina and browser recognition all work; audio playback must be unlocked in the tap (U-05); recognizer confidence unusable (T-07, X-04). |
+| 2026-12-24 | Decided free-first pipeline (X-03, X-06). Added worker/ (Cloudflare proxy for Gemini) and conversation page v0.1; device check moved to check.html. |
 | 2026-12-23 | Home Screen install, mic, recording and playback verified on iPhone 16 Pro Max (U-02, U-03). |
 | 2026-12-23 | Answered Q1, Q2, Q3, Q5. Approved L-02, X-06 ($20/month cap), X-13 (public repo). Added X-14 (proxy abuse protection). |
