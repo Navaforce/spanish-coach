@@ -11,22 +11,27 @@
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <title>Spanish Coach</title>
 <style>
-  :root { --bg:#0b5d3b; --ink:#12301f; --ok:#1a8f4d; --bad:#c0392b; --soft:#e8f3ec; }
+  :root { --bg:#0b5d3b; --ink:#12301f; --ok:#1a8f4d; --bad:#c0392b; --soft:#e8f3ec; --mute:#5b7466; }
   * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
   html,body { height:100%; margin:0; }
   body { background:var(--bg); color:var(--ink); font:17px/1.45 system-ui,-apple-system,sans-serif; display:flex; flex-direction:column;
          padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom); }
   header { display:flex; align-items:center; gap:12px; padding:10px 16px; color:#fff; }
-  #avatar { width:52px; height:52px; border-radius:50%; background:#fff; color:var(--bg); display:flex; align-items:center; justify-content:center; font-weight:800; font-size:16px; border:3px solid #cfe9da; flex:none; }
+  #avatar { width:56px; height:56px; border-radius:50%; background:#fff; color:var(--bg); display:flex; align-items:center; justify-content:center;
+            font-weight:800; font-size:17px; border:4px solid #cfe9da; flex:none; cursor:pointer; padding:0; font-family:inherit; }
+  #avatar.pulse { animation:pulse 1.2s ease-in-out 3; }
+  @keyframes pulse { 50% { transform:scale(1.25); box-shadow:0 0 0 10px rgba(255,226,138,.5); } }
   header .t { flex:1; font-weight:700; font-size:18px; }
-  header select, header button { font:inherit; font-size:14px; border-radius:10px; border:0; padding:8px 10px; }
+  header select, header button.gear { font:inherit; font-size:14px; border-radius:10px; border:0; padding:8px 10px; }
   #log { flex:1; overflow-y:auto; padding:8px 14px; }
-  .msg { max-width:88%; margin:8px 0; padding:10px 14px; border-radius:16px; background:#fff; position:relative; }
+  .msg { max-width:88%; margin:8px 0; padding:10px 14px; border-radius:16px; background:#fff; }
   .msg.me { margin-left:auto; background:var(--soft); }
   .msg .w { border-radius:4px; }
   .msg .w:active { background:#ffe28a; }
   .msg .en { display:block; margin-top:6px; padding-top:6px; border-top:1px dashed #9bb; color:#33503f; font-size:15px; }
   .msg .interim { opacity:.6; }
+  .tools { margin-top:6px; display:flex; gap:6px; }
+  .tools button { font:inherit; font-size:12px; font-weight:700; border:1px solid #9bb; background:#fff; color:#33503f; border-radius:99px; padding:2px 10px; }
   #status { color:#cfe9da; text-align:center; font-size:13px; padding:4px 16px; min-height:22px; }
   #bar { padding:10px 16px 14px; display:flex; gap:10px; }
   #bar button { flex:1; font:inherit; font-weight:800; border:0; border-radius:14px; padding:16px; color:#fff; background:var(--ok); }
@@ -38,18 +43,28 @@
   .mis .said { color:var(--bad); text-decoration:line-through; }
   .mis .fix { color:var(--ok); font-weight:700; }
   .mis .why { color:#33503f; font-size:15px; }
-  .mis .type { font-size:12px; font-weight:700; color:#fff; background:#8a8a8a; border-radius:99px; padding:1px 8px; }
-  dialog { border:0; border-radius:16px; padding:16px; width:min(92vw,420px); }
+  .mute { color:var(--mute); font-size:14px; }
+  .chip { display:inline-block; font-size:12px; font-weight:700; color:#fff; background:#8a8a8a; border-radius:99px; padding:1px 8px; margin-right:4px; }
+  .bar { height:10px; background:#dfe9e3; border-radius:99px; overflow:hidden; margin:6px 0; }
+  .bar > i { display:block; height:100%; background:var(--ok); }
+  .btn { font:inherit; font-weight:700; border:0; border-radius:12px; padding:10px 14px; background:var(--ok); color:#fff; margin:6px 6px 0 0; }
+  .btn.grey { background:#7a8a80; }
+  .btn.small { font-size:13px; padding:4px 12px; margin:0; }
+  dialog { border:0; border-radius:16px; padding:16px; width:min(94vw,440px); max-height:86vh; overflow-y:auto; }
   dialog input { width:100%; font:inherit; padding:10px; margin:6px 0 12px; border:1px solid #bbb; border-radius:10px; }
-  dialog button { font:inherit; font-weight:700; border:0; border-radius:12px; padding:12px 16px; background:var(--ok); color:#fff; }
+  #p-body h3 { margin:16px 0 4px; font-size:16px; }
+  #p-body .big { font-size:44px; font-weight:800; line-height:1.1; }
+  #p-body .row { display:flex; justify-content:space-between; align-items:center; gap:8px; padding:6px 0; border-top:1px solid #eee; font-size:15px; }
+  #cele { position:fixed; inset:0; background:rgba(11,93,59,.92); color:#fff; display:none; flex-direction:column; align-items:center; justify-content:center; text-align:center; z-index:9; padding:24px; }
+  #cele .n { font-size:84px; font-weight:800; }
 </style>
 </head>
 <body>
 <header>
-  <div id="avatar" title="Rating">47.5</div>
+  <button id="avatar" aria-label="Open profile">47.5</button>
   <div class="t">Spanish Coach</div>
   <select id="dialect"><option value="mexico">México</option><option value="florida">Florida</option><option value="central">Centroamérica</option></select>
-  <button id="gear">Setup</button>
+  <button id="gear" class="gear">Setup</button>
 </header>
 <div id="log"></div>
 <div id="status">Tap Start. Tap any word or the bubble for English.</div>
@@ -64,16 +79,31 @@
   <label>Worker URL<input id="s-url" placeholder="https://spanish-coach-proxy.xxx.workers.dev" autocapitalize="off" autocorrect="off"></label>
   <label>Install token<input id="s-tok" type="password" autocapitalize="off" autocorrect="off"></label>
   <label>Also reply automatically after silence (seconds, 0 = off, use the Done button)<input id="s-hold" type="number" min="0" max="5" step="0.5" inputmode="decimal"></label>
-  <button id="s-save">Save</button> <button id="s-close" style="background:#888">Close</button>
+  <button class="btn" id="s-save">Save</button> <button class="btn grey" id="s-close">Close</button>
 </dialog>
 
+<dialog id="profile"><div id="p-body"></div><button class="btn grey" id="p-close" style="margin-top:14px">Close</button></dialog>
+<div id="cele"><div class="n" id="cele-n"></div><div id="cele-t" style="font-size:22px;margin-top:8px"></div><div style="margin-top:24px;opacity:.8">Tap to continue</div></div>
+
+<script src="profile.js"></script>
 <script>
+const BUILD = '0.3.0';
 const $ = id => document.getElementById(id);
 const LS = { get:k=>localStorage.getItem(k)||'', set:(k,v)=>localStorage.setItem(k,v) };
+const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 const LANG = { mexico:'es-MX', florida:'es-US', central:'es-MX' };
-const RATING = 47.5;
-let history = [], state = 'idle', rec = null, wake = null, tEnd = 0, tReply = 0;
+const TIERS = ['#cfe9da','#9be0b5','#6fd08f','#f2c94c','#f2994a','#eb5757'];
+let P = Profile.load(LS.get('profile'));
+const saveP = () => LS.set('profile', JSON.stringify(P));
+let history = [], reviewedUpTo = 0, focus = '', sessionStart = 0;
+let state = 'idle', rec = null, wake = null, tEnd = 0, tReply = 0, curS = null;
+
+function renderAvatar() {
+  $('avatar').textContent = P.rating.toFixed(1);
+  $('avatar').style.borderColor = TIERS[Math.min(TIERS.length - 1, Math.floor(P.rating / 10))];
+}
+renderAvatar();
 
 $('dialect').value = LS.get('dialect') || 'mexico';
 $('dialect').onchange = () => LS.set('dialect', $('dialect').value);
@@ -82,6 +112,7 @@ $('s-close').onclick = () => $('setup').close();
 $('s-save').onclick = () => { LS.set('url', $('s-url').value.trim().replace(/\/$/,'')); LS.set('tok', $('s-tok').value.trim()); LS.set('auto', Math.min(5, Math.max(0, parseFloat($('s-hold').value) || 0))); $('setup').close(); };
 
 const status = t => $('status').textContent = t;
+const holdMs = () => { const v = parseFloat(LS.get('auto')); return (isNaN(v) ? 0 : v) * 1000; };
 
 async function api(route, body) {
   if (!LS.get('url') || !LS.get('tok')) { $('gear').click(); throw new Error('Open Setup and enter the Worker URL and token.'); }
@@ -91,9 +122,13 @@ async function api(route, body) {
   return j;
 }
 
+/* ---------- transcript ---------- */
 function addMsg(who, text) {
-  const d = document.createElement('div'); d.className = 'msg ' + who;
-  const sp = document.createElement('span'); d.appendChild(sp); setText(d, text);
+  const d = el('div', 'msg ' + who); d.appendChild(el('span'));
+  const t = el('div', 'tools');
+  [['Play', 0.95], ['Slow', 0.6]].forEach(([label, rate]) => { const b = el('button', null, label); b.dataset.rate = rate; t.appendChild(b); });
+  d.appendChild(t);
+  setText(d, text);
   $('log').appendChild(d); $('log').scrollTop = $('log').scrollHeight;
   return d;
 }
@@ -102,41 +137,51 @@ function setText(d, text, interim) {
   text.split(/(\s+)/).forEach(tok => {
     const m = tok.match(/^([^\p{L}]*)([\p{L}'’]+)([^\p{L}]*)$/u);
     if (!m || interim) { sp.append(tok); return; }
-    sp.append(m[1]); const w = document.createElement('span'); w.className = 'w'; w.textContent = m[2]; w.dataset.word = m[2]; sp.append(w); sp.append(m[3]);
+    sp.append(m[1]); const w = el('span', 'w', m[2]); w.dataset.word = m[2]; sp.append(w); sp.append(m[3]);
   });
   d.dataset.text = text;
 }
 $('log').addEventListener('click', async e => {
   const bubble = e.target.closest('.msg'); if (!bubble || !bubble.dataset.text) return;
+  if (e.target.closest('.tools')) { if (e.target.dataset.rate) replay(bubble.dataset.text, parseFloat(e.target.dataset.rate)); return; }
   const word = e.target.dataset.word;
-  let box = bubble.querySelector('.en'); if (!box) { box = document.createElement('span'); box.className = 'en'; bubble.appendChild(box); }
+  let box = bubble.querySelector('.en'); if (!box) { box = el('span', 'en'); bubble.insertBefore(box, bubble.querySelector('.tools')); }
   box.textContent = '...';
   try {
     const j = await api('translate', word ? { word, sentence: bubble.dataset.text } : { sentence: bubble.dataset.text });
     box.textContent = word ? `${word}: ${j.english}${j.lemma && j.lemma.toLowerCase()!==word.toLowerCase() ? ' (' + j.lemma + ')' : ''}${j.pos ? ' · ' + j.pos : ''}${j.note ? ' — ' + j.note : ''}` : j.english;
+    if (word) { Profile.noteLookup(P, word); saveP(); }
   } catch (err) { box.textContent = err.message; }
 });
 
+/* ---------- voice ---------- */
 function pickVoice() {
   const want = LANG[$('dialect').value].toLowerCase(), vs = speechSynthesis.getVoices();
   return vs.find(v => v.lang.toLowerCase().replace('_','-') === want) || vs.find(v => v.lang.toLowerCase().startsWith('es-mx')) || vs.find(v => v.lang.toLowerCase().startsWith('es'));
 }
-function speak(text) {
+function speak(text, rate) {
   return new Promise(res => {
     const u = new SpeechSynthesisUtterance(text), v = pickVoice(); if (v) { u.voice = v; u.lang = v.lang; } else u.lang = LANG[$('dialect').value];
-    u.rate = 0.95;
+    u.rate = rate || 0.95;
     u.onstart = () => { if (tEnd) status('Reply: ' + Math.round(tReply - tEnd) + ' ms to text, ' + Math.round(performance.now() - tEnd) + ' ms to voice'); };
     u.onend = u.onerror = () => res();
     speechSynthesis.speak(u);
   });
 }
+async function replay(text, rate) {
+  if (state === 'thinking') return;
+  const s = state === 'listening' ? curS : null;
+  if (s) { s.hold = true; clearTimeout(s.timer); try { rec.abort(); } catch (e) {} $('done').disabled = true; }
+  speechSynthesis.cancel(); tEnd = 0;
+  await speak(text, rate);
+  if (s && state === 'listening' && !s.done) { s.hold = false; s.carry = (s.carry + ' ' + s.last).trim(); s.last = ''; listen(s); }
+}
 
-const holdMs = () => { const v = parseFloat(LS.get('auto')); return (isNaN(v) ? 0 : v) * 1000; };
-let curS = null;
+/* ---------- listening (turn ends on Done, or optional silence timer) ---------- */
 function listen(keep) {
   if (state !== 'listening') return;
   if (!SR) { status('Speech recognition not available.'); return; }
-  const s = keep || { bubble:null, carry:'', last:'', lastAt:0, timer:null, done:false };
+  const s = keep || { bubble:null, carry:'', last:'', lastAt:0, timer:null, done:false, hold:false };
   curS = s;
   rec = new SR(); rec.lang = LANG[$('dialect').value]; rec.interimResults = true; rec.continuous = true;
   rec.onresult = e => {
@@ -150,11 +195,12 @@ function listen(keep) {
   };
   rec.onerror = e => { if (e.error === 'not-allowed' || e.error === 'service-not-allowed') { status('Microphone blocked. Check Settings.'); state = 'idle'; setButtons(); } };
   rec.onend = () => {
-    if (state !== 'listening' || s.done) return;
+    if (state !== 'listening' || s.done || s.hold) return;
     s.carry = (s.carry + ' ' + s.last).trim(); s.last = '';
     setTimeout(() => listen(s), 150);
   };
-  $('done').disabled = false; status(holdMs() > 0 ? 'Listening...' : 'Listening... tap Done speaking when finished'); try { rec.start(); } catch (e) { setTimeout(() => listen(s), 400); }
+  $('done').disabled = false; status(holdMs() > 0 ? 'Listening...' : 'Listening... tap Done speaking when finished');
+  try { rec.start(); } catch (e) { setTimeout(() => listen(s), 400); }
 }
 function finish(s) {
   if (s.done || state !== 'listening') return;
@@ -162,58 +208,124 @@ function finish(s) {
   if (!text) { status('Say something first, then tap Done speaking'); return; }
   s.done = true; clearTimeout(s.timer); $('done').disabled = true;
   try { rec.stop(); } catch (e) {}
-  tEnd = s.lastAt; setText(s.bubble, text); turn(text);
+  tEnd = s.lastAt || performance.now(); setText(s.bubble, text); turn(text);
 }
+$('done').onclick = () => { if (curS) finish(curS); };
 
 async function turn(text) {
-  state = 'thinking'; history.push({ role:'user', text }); status('Thinking...');
+  state = 'thinking'; history.push({ role:'user', text }); P.spoken += (text.match(/\p{L}+/gu) || []).length; saveP(); status('Thinking...');
   try {
-    const j = await api('chat', { history, dialect: $('dialect').value, rating: RATING });
+    const j = await api('chat', chatBody());
+    if (state !== 'thinking') return;
     tReply = performance.now(); history.push({ role:'app', text: j.reply });
     addMsg('app', j.reply); state = 'speaking'; await speak(j.reply);
   } catch (err) { status(err.message); state = 'idle'; setButtons(); return; }
   if (state === 'speaking') { state = 'listening'; tEnd = 0; listen(); }
 }
+function chatBody(extra) { return Object.assign({ history, dialect: $('dialect').value, rating: P.rating, focus, weak: Profile.weak(P) }, extra || {}); }
 
-$('done').onclick = () => { if (curS) finish(curS); };
-function setButtons() { $('start').disabled = state !== 'idle'; if (state === 'idle') $('done').disabled = true; $('pause').disabled = state === 'idle'; $('start').textContent = history.length ? 'Resume' : 'Start'; }
+function setButtons() {
+  $('start').disabled = state !== 'idle'; $('pause').disabled = state === 'idle'; if (state === 'idle') $('done').disabled = true;
+  $('start').textContent = history.length ? 'Resume' : 'Start';
+}
 
 $('start').onclick = async () => {
   const u = new SpeechSynthesisUtterance(''); u.volume = 0; speechSynthesis.speak(u);
   try { if ('wakeLock' in navigator) wake = await navigator.wakeLock.request('screen'); } catch (e) {}
   document.querySelectorAll('.panel').forEach(p => p.remove());
+  sessionStart = Date.now(); Profile.noteDay(P);
   if (!history.length) {
+    P.sessions++; saveP();
     state = 'thinking'; setButtons(); status('Starting...'); tEnd = 0;
-    try { const j = await api('chat', { history: [], start: true, dialect: $('dialect').value, rating: RATING });
+    try { const j = await api('chat', chatBody({ history: [], start: true }));
       history.push({ role:'app', text: j.reply }); addMsg('app', j.reply); state = 'speaking'; setButtons(); await speak(j.reply); }
     catch (err) { status(err.message); state = 'idle'; setButtons(); return; }
   }
   state = 'listening'; setButtons(); listen();
 };
 
+/* ---------- pause and review ---------- */
+function newConversation() { history = []; reviewedUpTo = 0; focus = ''; $('log').textContent = ''; setButtons(); status('Tap Start for a new conversation.'); }
+
 $('pause').onclick = async () => {
-  state = 'idle'; $('done').disabled = true; if (curS) { clearTimeout(curS.timer); curS.done = true; } try { rec && rec.abort(); } catch (e) {} speechSynthesis.cancel(); if (wake) { wake.release().catch(()=>{}); wake = null; }
+  state = 'idle'; $('done').disabled = true; if (curS) { clearTimeout(curS.timer); curS.done = true; } try { rec && rec.abort(); } catch (e) {} speechSynthesis.cancel();
+  if (wake) { wake.release().catch(()=>{}); wake = null; }
+  if (sessionStart) { P.minutes += (Date.now() - sessionStart) / 60000; sessionStart = 0; saveP(); }
   setButtons();
-  if (!history.some(m => m.role === 'user')) { status('Paused.'); return; }
+  const fresh = history.slice(reviewedUpTo), lines = fresh.filter(m => m.role === 'user');
+  if (!lines.length) { status('Paused.'); return; }
   status('Reviewing your Spanish...');
-  const panel = document.createElement('div'); panel.className = 'panel'; panel.innerHTML = '<h3>Review</h3>'; $('log').appendChild(panel);
+  const panel = el('div', 'panel'); panel.appendChild(el('h3', null, 'Review')); $('log').appendChild(panel);
   try {
-    const j = await api('review', { history, dialect: $('dialect').value, rating: RATING });
-    status('Paused. Tap Resume to continue.');
-    if (!j.mistakes.length) panel.append('No mistakes found. ');
-    j.mistakes.forEach(m => { const d = document.createElement('div'); d.className = 'mis';
-      const t = document.createElement('span'); t.className = 'type'; t.textContent = m.type;
-      const s = document.createElement('div'); s.className = 'said'; s.textContent = m.said;
-      const f = document.createElement('div'); f.className = 'fix'; f.textContent = m.correct;
-      const w = document.createElement('div'); w.className = 'why'; w.textContent = m.why;
-      d.append(t, s, f, w); panel.append(d); });
-    if ((j.good || []).length) { const g = document.createElement('div'); g.className = 'mis'; g.textContent = 'Good: ' + j.good.join(' '); panel.append(g); }
+    const j = await api('review', { history: fresh, dialect: $('dialect').value, rating: P.rating });
+    const nWords = lines.reduce((n, m) => n + (m.text.match(/\p{L}+/gu) || []).length, 0);
+    const before = P.rating, res = Profile.applyReview(P, j, lines.length, Date.now(), nWords);
+    reviewedUpTo = history.length; saveP(); renderAvatar();
+    status('Paused. Tap Resume to continue, or start a new conversation below.');
+    const mistakes = j.mistakes || [];
+    if (!mistakes.length) panel.append('No mistakes found. ');
+    mistakes.forEach(m => { const d = el('div', 'mis');
+      d.append(el('span', 'chip', Profile.LABELS[m.type] || m.type), el('div', 'said', m.said), el('div', 'fix', m.correct), el('div', 'why', m.why)); panel.append(d); });
+    if ((j.good || []).length) panel.append(el('div', 'mis', 'Good: ' + j.good.join(' ')));
+    const prog = el('div', 'mis');
+    if (!res.counted) prog.textContent = 'Rating: say at least 3 sentences in a conversation for it to count.';
+    else { prog.append(el('div', null, 'Progress to ' + (P.rating + 0.1).toFixed(1) + ':')); const b = el('div', 'bar'); const i = el('i'); i.style.width = Math.round(Math.max(0, Math.min(1, P.evidence)) * 100) + '%'; b.append(i); prog.append(b); if (j.reason) prog.append(el('div', 'mute', j.reason)); }
+    panel.append(prog);
+    const nb = el('button', 'btn grey', 'Start a new conversation'); nb.onclick = newConversation; panel.append(nb);
+    if (res.up) celebrate(before, P.rating);
   } catch (err) { panel.append(err.message); status('Review failed.'); }
   $('log').scrollTop = $('log').scrollHeight;
 };
 
+/* ---------- level up ---------- */
+function celebrate(from, to) {
+  $('cele-n').textContent = to.toFixed(1); $('cele-t').textContent = '¡Subiste de nivel! ' + from.toFixed(1) + ' to ' + to.toFixed(1);
+  $('cele').style.display = 'flex'; $('avatar').classList.add('pulse'); setTimeout(() => $('avatar').classList.remove('pulse'), 4000);
+}
+$('cele').onclick = () => $('cele').style.display = 'none';
+
+/* ---------- profile (tap avatar) ---------- */
+function openProfile() {
+  const b = $('p-body'); b.textContent = '';
+  b.append(el('div', 'mute', 'Speaking rating (Duolingo Spanish score scale)'), el('div', 'big', P.rating.toFixed(1)));
+  const next = el('div', 'mute', 'Progress to ' + (P.rating + 0.1).toFixed(1)); const bar = el('div', 'bar'); const fill = el('i'); fill.style.width = Math.round(Math.max(0, Math.min(1, P.evidence)) * 100) + '%'; bar.append(fill); b.append(next, bar);
+  const pts = [Profile.START_RATING].concat(P.log.slice().reverse().map(l => l.rating));
+  if (pts.length > 1) {
+    const w = 360, h = 70, lo = Math.min(...pts), hi = Math.max(...pts), span = Math.max(hi - lo, 0.1);
+    const xy = pts.map((v, i) => (i / (pts.length - 1) * (w - 12) + 6).toFixed(1) + ',' + (h - 8 - (v - lo) / span * (h - 16)).toFixed(1)).join(' ');
+    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); svg.setAttribute('viewBox', `0 0 ${w} ${h}`); svg.style.width = '100%';
+    const pl = document.createElementNS('http://www.w3.org/2000/svg', 'polyline'); pl.setAttribute('points', xy); pl.setAttribute('fill', 'none'); pl.setAttribute('stroke', '#1a8f4d'); pl.setAttribute('stroke-width', '3'); svg.append(pl); b.append(svg);
+  }
+  P.log.slice(0, 6).forEach(l => b.append(el('div', 'row', new Date(l.t).toLocaleDateString() + '  ' + l.rating.toFixed(1) + (l.why ? ' · ' + l.why : ''))));
+  if (!P.log.length) b.append(el('div', 'mute', 'No steps yet. Have a conversation of at least 3 sentences, then tap Pause.'));
+
+  const practice = (label, value) => { const bt = el('button', 'btn small', 'Practice'); bt.onclick = () => { focus = value; $('profile').close(); status('Focus set: ' + label + '. Tap ' + (history.length ? 'Resume' : 'Start') + ' (a new conversation uses it right away).'); }; return bt; };
+
+  b.append(el('h3', null, 'Concepts I struggle with'));
+  const cs = Profile.topConcepts(P); if (!cs.length) b.append(el('div', 'mute', 'Nothing yet.'));
+  cs.slice(0, 8).forEach(c => { const r = el('div', 'row'); const t = el('div'); t.append(el('div', null, c.label), el('div', 'mute', c.count + ' mistakes, ' + c.trend)); r.append(t, practice(c.label, c.label)); b.append(r); });
+
+  b.append(el('h3', null, 'Words I struggle with'));
+  const ws = Profile.topWords(P, 12); if (!ws.length) b.append(el('div', 'mute', 'Nothing yet. Words you tap and words you get wrong show up here.'));
+  ws.forEach(w => { const r = el('div', 'row'); const t = el('div'); t.append(el('div', null, w.word), el('div', 'mute', (w.errors ? w.errors + ' wrong' : '') + (w.errors && w.lookups ? ', ' : '') + (w.lookups ? w.lookups + ' looked up' : '') + (w.example ? ' · ' + w.example : ''))); r.append(t, practice(w.word, 'the word "' + w.word + '"')); b.append(r); });
+
+  b.append(el('h3', null, 'Sounds I struggle with'), el('div', 'mute', 'Pronunciation scoring is not built yet.'));
+  b.append(el('h3', null, 'Strengths'));
+  if (!P.good.length) b.append(el('div', 'mute', 'Nothing yet.')); P.good.slice(0, 5).forEach(g => b.append(el('div', 'row', g)));
+
+  b.append(el('h3', null, 'Stats'));
+  b.append(el('div', 'row', 'Conversations: ' + P.sessions + '  ·  Minutes: ' + Math.round(P.minutes) + '  ·  Words spoken: ' + P.spoken + '  ·  Streak: ' + Profile.streak(P) + ' days'));
+
+  b.append(el('h3', null, 'Backup'));
+  const ex = el('button', 'btn small', 'Export'); ex.onclick = async () => { const txt = JSON.stringify(P); try { await navigator.clipboard.writeText(txt); status('Backup copied. Paste it into Notes.'); } catch (e) { prompt('Copy this backup:', txt); } };
+  const im = el('button', 'btn small grey', 'Import'); im.style.marginLeft = '8px'; im.onclick = () => { const t = prompt('Paste a backup:'); if (!t) return; try { const o = JSON.parse(t); if (typeof o.rating !== 'number') throw 0; P = Profile.load(t); saveP(); renderAvatar(); openProfile(); } catch (e) { alert('That is not a valid backup.'); } };
+  b.append(ex, im, el('div', 'mute', 'Build ' + BUILD));
+  if (!$('profile').open) $('profile').showModal();
+}
+$('avatar').onclick = openProfile;
+$('p-close').onclick = () => $('profile').close();
+
 if ('speechSynthesis' in window) speechSynthesis.getVoices();
-if ('serviceWorker' in navigator) {}
 </script>
 </body>
 </html>
