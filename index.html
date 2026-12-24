@@ -67,10 +67,9 @@
   <button id="gear" class="gear">Setup</button>
 </header>
 <div id="log"></div>
-<div id="status">Tap Start. Tap any word or the bubble for English.</div>
+<div id="status">Tap Start. Then tap Speak to talk and Done when you finish. Tap any word or bubble for English.</div>
 <div id="bar">
-  <button id="start">Start</button>
-  <button id="done" disabled style="flex:1.8">Done speaking</button>
+  <button id="main" style="flex:2">Start</button>
   <button id="pause" class="alt" disabled>Pause</button>
 </div>
 
@@ -78,16 +77,15 @@
   <strong>Setup (stored only on this phone)</strong>
   <label>Worker URL<input id="s-url" placeholder="https://spanish-coach-proxy.xxx.workers.dev" autocapitalize="off" autocorrect="off"></label>
   <label>Install token<input id="s-tok" type="password" autocapitalize="off" autocorrect="off"></label>
-  <label>Also reply automatically after silence (seconds, 0 = off, use the Done button)<input id="s-hold" type="number" min="0" max="5" step="0.5" inputmode="decimal"></label>
   <button class="btn" id="s-save">Save</button> <button class="btn grey" id="s-close">Close</button>
 </dialog>
 
-<dialog id="profile"><div id="p-body"></div><button class="btn grey" id="p-close" style="margin-top:14px">Close</button></dialog>
+<dialog id="profile"><div id="p-body"></div><button class="btn grey" id="p-close" style="margin-top:14px">Close</button><div class="mute" id="p-ver" style="margin-top:12px;text-align:center"></div></dialog>
 <div id="cele"><div class="n" id="cele-n"></div><div id="cele-t" style="font-size:22px;margin-top:8px"></div><div style="margin-top:24px;opacity:.8">Tap to continue</div></div>
 
-<script src="profile.js"></script>
+<script src="profile.js?v=0.4.0"></script>
 <script>
-const BUILD = '0.3.0';
+const BUILD = '0.4.0';
 const $ = id => document.getElementById(id);
 const LS = { get:k=>localStorage.getItem(k)||'', set:(k,v)=>localStorage.setItem(k,v) };
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
@@ -107,12 +105,11 @@ renderAvatar();
 
 $('dialect').value = LS.get('dialect') || 'mexico';
 $('dialect').onchange = () => LS.set('dialect', $('dialect').value);
-$('gear').onclick = () => { $('s-url').value = LS.get('url'); $('s-tok').value = LS.get('tok'); $('s-hold').value = LS.get('auto') || 0; $('setup').showModal(); };
+$('gear').onclick = () => { $('s-url').value = LS.get('url'); $('s-tok').value = LS.get('tok'); $('setup').showModal(); };
 $('s-close').onclick = () => $('setup').close();
-$('s-save').onclick = () => { LS.set('url', $('s-url').value.trim().replace(/\/$/,'')); LS.set('tok', $('s-tok').value.trim()); LS.set('auto', Math.min(5, Math.max(0, parseFloat($('s-hold').value) || 0))); $('setup').close(); };
+$('s-save').onclick = () => { LS.set('url', $('s-url').value.trim().replace(/\/$/,'')); LS.set('tok', $('s-tok').value.trim()); $('setup').close(); };
 
 const status = t => $('status').textContent = t;
-const holdMs = () => { const v = parseFloat(LS.get('auto')); return (isNaN(v) ? 0 : v) * 1000; };
 
 async function api(route, body) {
   if (!LS.get('url') || !LS.get('tok')) { $('gear').click(); throw new Error('Open Setup and enter the Worker URL and token.'); }
@@ -155,100 +152,123 @@ $('log').addEventListener('click', async e => {
 });
 
 /* ---------- voice ---------- */
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+function audioMode(mode) { try { if (navigator.audioSession) navigator.audioSession.type = mode; } catch (e) {} }
 function pickVoice() {
   const want = LANG[$('dialect').value].toLowerCase(), vs = speechSynthesis.getVoices();
   return vs.find(v => v.lang.toLowerCase().replace('_','-') === want) || vs.find(v => v.lang.toLowerCase().startsWith('es-mx')) || vs.find(v => v.lang.toLowerCase().startsWith('es'));
 }
 function speak(text, rate) {
   return new Promise(res => {
+    let started = false, guard = null;
     const u = new SpeechSynthesisUtterance(text), v = pickVoice(); if (v) { u.voice = v; u.lang = v.lang; } else u.lang = LANG[$('dialect').value];
     u.rate = rate || 0.95;
-    u.onstart = () => { if (tEnd) status('Reply: ' + Math.round(tReply - tEnd) + ' ms to text, ' + Math.round(performance.now() - tEnd) + ' ms to voice'); };
-    u.onend = u.onerror = () => res();
+    u.onstart = () => { started = true; if (tEnd) status('Reply: ' + Math.round(tReply - tEnd) + ' ms to text, ' + Math.round(performance.now() - tEnd) + ' ms to voice'); };
+    u.onend = u.onerror = () => { clearTimeout(guard); res(); };
+    guard = setTimeout(() => { if (!started) { status('No sound started. Check volume and the silent switch, then tap Play.'); speechSynthesis.cancel(); res(); } }, 2500);
     speechSynthesis.speak(u);
   });
 }
-async function replay(text, rate) {
-  if (state === 'thinking') return;
-  const s = state === 'listening' ? curS : null;
-  if (s) { s.hold = true; clearTimeout(s.timer); try { rec.abort(); } catch (e) {} $('done').disabled = true; }
-  speechSynthesis.cancel(); tEnd = 0;
+async function say(text, rate) {
+  audioMode('playback'); speechSynthesis.cancel(); await sleep(150);
+  try { speechSynthesis.resume(); } catch (e) {}
   await speak(text, rate);
-  if (s && state === 'listening' && !s.done) { s.hold = false; s.carry = (s.carry + ' ' + s.last).trim(); s.last = ''; listen(s); }
+}
+async function replay(text, rate) {
+  if (state === 'listening' || state === 'thinking') { status('Tap Done first, then play.'); return; }
+  const wasIdle = state === 'idle'; state = wasIdle ? 'idle' : 'speaking'; tEnd = 0; setButtons();
+  await say(text, rate);
+  if (state === 'speaking') { state = 'ready'; setButtons(); }
 }
 
-/* ---------- listening (turn ends on Done, or optional silence timer) ---------- */
-function listen(keep) {
-  if (state !== 'listening') return;
+/* ---------- listening: tap Speak to start, tap Done to stop ---------- */
+function startListening() {
   if (!SR) { status('Speech recognition not available.'); return; }
-  const s = keep || { bubble:null, carry:'', last:'', lastAt:0, timer:null, done:false, hold:false };
-  curS = s;
+  speechSynthesis.cancel(); audioMode('play-and-record'); tEnd = 0;
+  state = 'listening'; setButtons(); status('Starting microphone...');
+  const s = { bubble:null, carry:'', last:'', lastAt:0, done:false, audio:false, lastStart:0 }; curS = s;
+  runRec(s);
+  setTimeout(() => { if (state === 'listening' && curS === s && !s.audio) status('The microphone has not started. Tap Done, then Speak again.'); }, 2500);
+}
+function runRec(s) {
   rec = new SR(); rec.lang = LANG[$('dialect').value]; rec.interimResults = true; rec.continuous = true;
+  rec.onaudiostart = () => { s.audio = true; if (state === 'listening' && curS === s) status('Listening... tap Done when you finish'); };
   rec.onresult = e => {
     let t = ''; for (let i = 0; i < e.results.length; i++) t += e.results[i][0].transcript + ' ';
-    t = t.trim(); if (!t) return;
+    t = t.trim(); if (!t || s.done) return;
     s.last = t; s.lastAt = performance.now();
     if (!s.bubble) s.bubble = addMsg('me', '');
     setText(s.bubble, (s.carry + ' ' + t).trim(), true);
-    clearTimeout(s.timer); if (holdMs() > 0) s.timer = setTimeout(() => finish(s), holdMs());
-    status(holdMs() > 0 ? 'Listening... I reply after ' + (holdMs() / 1000) + ' s of silence' : 'Listening... tap Done speaking when finished');
   };
-  rec.onerror = e => { if (e.error === 'not-allowed' || e.error === 'service-not-allowed') { status('Microphone blocked. Check Settings.'); state = 'idle'; setButtons(); } };
+  rec.onerror = e => {
+    if (state !== 'listening' || curS !== s) return;
+    if (e.error === 'not-allowed' || e.error === 'service-not-allowed') { status('Microphone blocked. Check Settings, then tap Speak.'); state = 'ready'; setButtons(); }
+    else if (e.error !== 'aborted' && e.error !== 'no-speech') status('Microphone problem (' + e.error + '). Tap Done, then Speak again.');
+  };
   rec.onend = () => {
-    if (state !== 'listening' || s.done || s.hold) return;
+    if (state !== 'listening' || s.done || curS !== s) return;
     s.carry = (s.carry + ' ' + s.last).trim(); s.last = '';
-    setTimeout(() => listen(s), 150);
+    if (performance.now() - s.lastStart < 600) { status('The microphone stopped. Tap Done to send what I heard, then Speak to retry.'); return; }
+    setTimeout(() => { if (state === 'listening' && curS === s && !s.done) { try { runRec(s); } catch (e) { status('The microphone stopped. Tap Done, then Speak again.'); } } }, 100);
   };
-  $('done').disabled = false; status(holdMs() > 0 ? 'Listening...' : 'Listening... tap Done speaking when finished');
-  try { rec.start(); } catch (e) { setTimeout(() => listen(s), 400); }
+  s.lastStart = performance.now();
+  try { rec.start(); } catch (e) { status('Could not start the microphone. Tap Done, then Speak again.'); }
 }
-function finish(s) {
+async function finish(s) {
   if (s.done || state !== 'listening') return;
-  const text = (s.carry + ' ' + s.last).trim();
-  if (!text) { status('Say something first, then tap Done speaking'); return; }
-  s.done = true; clearTimeout(s.timer); $('done').disabled = true;
+  s.done = true; state = 'thinking'; setButtons(); status('Finishing...');
   try { rec.stop(); } catch (e) {}
+  await sleep(400);
+  const text = (s.carry + ' ' + s.last).trim();
+  if (!text) { if (s.bubble) s.bubble.remove(); state = 'ready'; setButtons(); status('I did not hear anything. Tap Speak and try again.'); return; }
   tEnd = s.lastAt || performance.now(); setText(s.bubble, text); turn(text);
 }
-$('done').onclick = () => { if (curS) finish(curS); };
 
 async function turn(text) {
-  state = 'thinking'; history.push({ role:'user', text }); P.spoken += (text.match(/\p{L}+/gu) || []).length; saveP(); status('Thinking...');
+  state = 'thinking'; setButtons(); history.push({ role:'user', text }); P.spoken += (text.match(/\p{L}+/gu) || []).length; saveP(); status('Thinking...');
   try {
     const j = await api('chat', chatBody());
     if (state !== 'thinking') return;
     tReply = performance.now(); history.push({ role:'app', text: j.reply });
-    addMsg('app', j.reply); state = 'speaking'; await speak(j.reply);
-  } catch (err) { status(err.message); state = 'idle'; setButtons(); return; }
-  if (state === 'speaking') { state = 'listening'; tEnd = 0; listen(); }
+    addMsg('app', j.reply); state = 'speaking'; setButtons(); await say(j.reply);
+  } catch (err) { status(err.message); state = 'ready'; setButtons(); return; }
+  if (state === 'speaking') { state = 'ready'; setButtons(); }
 }
 function chatBody(extra) { return Object.assign({ history, dialect: $('dialect').value, rating: P.rating, focus, weak: Profile.weak(P) }, extra || {}); }
 
 function setButtons() {
-  $('start').disabled = state !== 'idle'; $('pause').disabled = state === 'idle'; if (state === 'idle') $('done').disabled = true;
-  $('start').textContent = history.length ? 'Resume' : 'Start';
+  const labels = { idle: history.length ? 'Resume' : 'Start', ready: 'Speak', speaking: 'Speak', listening: 'Done', thinking: '...' };
+  $('main').textContent = labels[state]; $('main').disabled = state === 'thinking';
+  $('main').style.background = state === 'listening' ? '#c0392b' : '';
+  $('pause').disabled = state === 'idle';
 }
 
-$('start').onclick = async () => {
-  const u = new SpeechSynthesisUtterance(''); u.volume = 0; speechSynthesis.speak(u);
+async function begin() {
+  audioMode('playback'); const u = new SpeechSynthesisUtterance(''); u.volume = 0; speechSynthesis.speak(u);
   try { if ('wakeLock' in navigator) wake = await navigator.wakeLock.request('screen'); } catch (e) {}
   document.querySelectorAll('.panel').forEach(p => p.remove());
   sessionStart = Date.now(); Profile.noteDay(P);
-  if (!history.length) {
-    P.sessions++; saveP();
-    state = 'thinking'; setButtons(); status('Starting...'); tEnd = 0;
-    try { const j = await api('chat', chatBody({ history: [], start: true }));
-      history.push({ role:'app', text: j.reply }); addMsg('app', j.reply); state = 'speaking'; setButtons(); await speak(j.reply); }
-    catch (err) { status(err.message); state = 'idle'; setButtons(); return; }
-  }
-  state = 'listening'; setButtons(); listen();
+  if (history.length) { state = 'ready'; setButtons(); status('Tap Speak when you are ready.'); return; }
+  P.sessions++; saveP();
+  state = 'thinking'; setButtons(); status('Starting...'); tEnd = 0;
+  try {
+    const j = await api('chat', chatBody({ history: [], start: true }));
+    if (state !== 'thinking') return;
+    history.push({ role:'app', text: j.reply }); addMsg('app', j.reply); state = 'speaking'; setButtons(); await say(j.reply);
+  } catch (err) { status(err.message); state = 'idle'; setButtons(); return; }
+  if (state === 'speaking') { state = 'ready'; setButtons(); status('Tap Speak, talk, then tap Done.'); }
+}
+$('main').onclick = () => {
+  if (state === 'idle') return begin();
+  if (state === 'ready' || state === 'speaking') return startListening();
+  if (state === 'listening' && curS) return finish(curS);
 };
 
 /* ---------- pause and review ---------- */
 function newConversation() { history = []; reviewedUpTo = 0; focus = ''; $('log').textContent = ''; setButtons(); status('Tap Start for a new conversation.'); }
 
 $('pause').onclick = async () => {
-  state = 'idle'; $('done').disabled = true; if (curS) { clearTimeout(curS.timer); curS.done = true; } try { rec && rec.abort(); } catch (e) {} speechSynthesis.cancel();
+  state = 'idle'; if (curS) curS.done = true; try { rec && rec.abort(); } catch (e) {} speechSynthesis.cancel();
   if (wake) { wake.release().catch(()=>{}); wake = null; }
   if (sessionStart) { P.minutes += (Date.now() - sessionStart) / 60000; sessionStart = 0; saveP(); }
   setButtons();
@@ -319,7 +339,7 @@ function openProfile() {
   b.append(el('h3', null, 'Backup'));
   const ex = el('button', 'btn small', 'Export'); ex.onclick = async () => { const txt = JSON.stringify(P); try { await navigator.clipboard.writeText(txt); status('Backup copied. Paste it into Notes.'); } catch (e) { prompt('Copy this backup:', txt); } };
   const im = el('button', 'btn small grey', 'Import'); im.style.marginLeft = '8px'; im.onclick = () => { const t = prompt('Paste a backup:'); if (!t) return; try { const o = JSON.parse(t); if (typeof o.rating !== 'number') throw 0; P = Profile.load(t); saveP(); renderAvatar(); openProfile(); } catch (e) { alert('That is not a valid backup.'); } };
-  b.append(ex, im, el('div', 'mute', 'Build ' + BUILD));
+  b.append(ex, im); $('p-ver').textContent = 'Build ' + BUILD;
   if (!$('profile').open) $('profile').showModal();
 }
 $('avatar').onclick = openProfile;

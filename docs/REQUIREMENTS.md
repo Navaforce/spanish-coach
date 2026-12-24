@@ -28,7 +28,7 @@ Living document. Add rows, never renumber. Change `Status` as work progresses.
 | C-01 | Tap Start; the app speaks Spanish, I speak Spanish, it understands me and replies in real time, hands-free | User | P0 | Built, needs iPhone check | Core loop |
 | C-02 | Latency from end of my speech to start of reply audio: under 1.2 s typical, under 2 s worst case | Added | P0 | Partly built | Worker replies in about 1 s; total with Safari recognition and voice still to measure on iPhone |
 | C-03 | Barge-in: I can interrupt the app mid-sentence and it stops and listens | Added | P0 | Proposed | |
-| C-04 | Turn ends when I tap Done speaking (default). Optional auto-reply after a silence timer, off by default, set in Setup | User | P0 | Built, needs iPhone check | You chose a button Dec 24 because Safari's own end-of-speech cut you off after about 1 s |
+| C-04 | Manual turns only: tap Speak to start the mic, tap Done to end it. No auto-listen after replies and no silence timer | User | P0 | Built, needs iPhone check | Dec 24: auto-restarted mic outside a tap silently failed on iOS (said Listening but was not), so every turn now starts from a tap |
 | C-05 | App speech adapts to my rating: vocabulary, grammar, speed. "Más despacio" and "otra vez" voice commands work | Added | P0 | Partly built | Rating and weak words go into every chat prompt; no spoken 'más despacio' command yet |
 | C-06 | Rescue help: saying "no sé decir..." or tapping Help gives me the Spanish phrase to repeat | Added | P0 | Built, needs iPhone check | |
 | C-07 | Mixed-language tolerance: an English word mid-sentence is understood, the Spanish word is supplied, and the conversation continues | Added | P0 | Built, needs iPhone check | |
@@ -140,7 +140,7 @@ Living document. Add rows, never renumber. Change `Status` as work progresses.
 | U-02 | Installable from Safari with Add to Home Screen (manifest, icons, standalone mode) | User | P0 | Verified on iPhone | Dec 23 |
 | U-03 | Microphone permission works and persists in Home Screen mode on iPhone | Added | P0 | Verified on iPhone | Mic and recording work in Home Screen app (Dec 23). Re-prompt behavior across launches still to watch |
 | U-04 | Screen stays awake during a conversation | Added | P0 | Built, needs iPhone check | Wake Lock |
-| U-05 | Audio plays on speaker or AirPods even with the silent switch on. The audio player is unlocked inside the first tap, because iOS blocks audio started later | Added | P0 | Proposed | Playback block confirmed Dec 23; unlock fix in 0.0.2 plays back in Home Screen app |
+| U-05 | Audio plays on speaker or AirPods even with the silent switch on. The audio player is unlocked inside the first tap, because iOS blocks audio started later | Added | P0 | Built, needs iPhone check | Playback block confirmed Dec 23; unlock fix in 0.0.2 plays back in Home Screen app. 0.4.0 sets navigator.audioSession to playback for speech and play-and-record for the mic, and warns if no sound starts in 2.5 s (unverified on device) |
 | U-06 | Settings: dialect, speaking speed, correction style, transcript on/off, voice, silence threshold | Added | P1 | Partly built | Dialect and silence timer only |
 | U-07 | App shell and past reviews work offline; conversation needs a connection | Added | P1 | Proposed | |
 | U-08 | Usage meter: minutes and estimated cost this week | Added | P1 | Proposed | Links X-09 |
@@ -197,3 +197,4 @@ Living document. Add rows, never renumber. Change `Status` as work progresses.
 | 2026-12-24 | Decided free-first pipeline (X-03, X-06). Added worker/ (Cloudflare proxy for Gemini) and conversation page v0.1; device check moved to check.html. |
 | 2026-12-23 | Home Screen install, mic, recording and playback verified on iPhone 16 Pro Max (U-02, U-03). |
 | 2026-12-23 | Answered Q1, Q2, Q3, Q5. Approved L-02, X-06 ($20/month cap), X-13 (public repo). Added X-14 (proxy abuse protection). |
+| 2026-12-24 | Build 0.4.0: single Start/Speak/Done button, no auto-listen, silence timer removed (C-04 changed); audio session switching and no-sound warning (U-05); build number shown under Close in the avatar menu. |
