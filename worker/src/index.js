@@ -43,16 +43,23 @@ function toContents(history, start) {
   return c.slice(-24);
 }
 
-function chatSystem(dialect, rating) {
+function chatSystem(dialect, rating, b) {
+  b = b || {};
+  const weak = b.weak || {};
+  const extra = [
+    b.focus ? `Today's focus: steer the conversation so the learner has to practice: ${String(b.focus).slice(0, 80)}.` : '',
+    (weak.words || []).length ? `Naturally work in these words the learner struggles with, one or two per turn at most: ${weak.words.slice(0, 5).join(', ')}.` : '',
+    (weak.concepts || []).length ? `The learner often makes mistakes with: ${weak.concepts.slice(0, 3).join('; ')}. Create chances to use these.` : ''
+  ].filter(Boolean).join('\n');
   return `You are a warm, patient Spanish conversation partner for an English-speaking learner whose speaking level is ${rating} on the Duolingo Spanish score scale (roughly lower intermediate). Speak only Spanish.
 Dialect: ${DIALECTS[dialect] || DIALECTS.mexico}.
-Rules: reply in 1 or 2 short sentences, then ask one easy follow-up question so the learner talks most of the time. Use vocabulary and grammar slightly above the learner's level, mostly present, preterite and near future. If the learner makes a mistake, quietly use the correct form in your reply without pointing it out. If the learner mixes in English, understand it and say the Spanish word naturally. If the learner says they don't know how to say something, give the phrase and ask them to repeat it. Topics the learner enjoys: diving, spearfishing, boats, travel, food. Output plain spoken text only: no markdown, no emojis, no stage directions.`;
+Rules: reply in 1 or 2 short sentences, then ask one easy follow-up question so the learner talks most of the time. Use vocabulary and grammar slightly above the learner's level, mostly present, preterite and near future. If the learner makes a mistake, quietly use the correct form in your reply without pointing it out. If the learner mixes in English, understand it and say the Spanish word naturally. If the learner says they don't know how to say something, give the phrase and ask them to repeat it. Topics the learner enjoys: diving, spearfishing, boats, travel, food. Output plain spoken text only: no markdown, no emojis, no stage directions.${extra ? '\n' + extra : ''}`;
 }
 
 const handlers = {
   async chat(env, b) {
     const reply = await gemini(env, {
-      system: chatSystem(b.dialect, b.rating || 47.5),
+      system: chatSystem(b.dialect, b.rating || 47.5, b),
       contents: toContents(b.history, b.start),
       maxTokens: 150
     });
@@ -73,8 +80,8 @@ const handlers = {
   async review(env, b) {
     const learner = (b.history || []).filter(m => m.role === 'user').map(m => m.text);
     const system = `You are a Spanish teacher reviewing what an English-speaking learner said (level ${b.rating || 47.5} on the Duolingo Spanish score). Dialect target: ${DIALECTS[b.dialect] || DIALECTS.mexico}. The lines come from speech recognition, so ignore missing punctuation, capitalization and accent marks unless the wrong accent changes the meaning. Reply with JSON only.`;
-    const ask = `Learner lines:\n${learner.map((t, i) => `${i + 1}. ${t}`).join('\n')}\n\nList every real mistake. JSON: {"mistakes":[{"said":"exact words the learner said","correct":"corrected version","why":"one or two sentences in English explaining the rule","type":"tense|agreement|ser-estar|por-para|subjunctive|preposition|word-choice|false-friend|register|other"}],"good":["one or two things done well, in English"],"new_words":["Spanish words or phrases the learner used well"]}. If there are no mistakes, return an empty mistakes list.`;
-    const out = await gemini(env, { system, contents: [{ role: 'user', parts: [{ text: ask }] }], json: true, maxTokens: 1200, temperature: 0.2 });
+    const ask = `Learner lines:\n${learner.map((t, i) => `${i + 1}. ${t}`).join('\n')}\n\nList every real mistake. JSON: {"mistakes":[{"said":"exact words the learner said","correct":"corrected version","why":"one or two sentences in English explaining the rule","type":"tense|agreement|ser-estar|por-para|subjunctive|preposition|word-choice|false-friend|register|other"}],"good":["one or two things done well, in English"],"new_words":["Spanish words or phrases the learner used well"],"performance":<integer 1-10>,"reason":"one sentence in English naming the strongest evidence for the performance score","dimensions":{"grammar":<1-10>,"vocabulary":<1-10>,"fluency":<1-10>,"complexity":<1-10>}}. If there are no mistakes, return an empty mistakes list. performance and each dimension are integers from 1 to 10 where 4 means exactly what you would expect from a learner at the stated level, 7 means clearly above that level, 2 means clearly below. Judge only from these lines; with fewer than 4 lines stay between 3 and 5.`;
+    const out = await gemini(env, { system, contents: [{ role: 'user', parts: [{ text: ask }] }], json: true, maxTokens: 1500, temperature: 0.2 });
     return JSON.parse(out);
   }
 };
