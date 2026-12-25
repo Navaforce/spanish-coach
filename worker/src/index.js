@@ -64,7 +64,8 @@ function chatSystem(dialect, rating, b) {
   const extra = [
     b.focus ? `Today's focus: steer the conversation so the learner has to practice: ${String(b.focus).slice(0, 80)}.` : '',
     (weak.words || []).length ? `Naturally work in these words the learner struggles with, one or two per turn at most: ${weak.words.slice(0, 5).join(', ')}.` : '',
-    (weak.concepts || []).length ? `The learner often makes mistakes with: ${weak.concepts.slice(0, 3).join('; ')}. Create chances to use these.` : ''
+    (weak.concepts || []).length ? `The learner often makes mistakes with: ${weak.concepts.slice(0, 3).join('; ')}. Create chances to use these.` : '',
+    b.scenario && b.scenario.title ? `ROLEPLAY MODE. Scenario: ${String(b.scenario.title).slice(0, 80)}. You play: ${String(b.scenario.role || 'the person the learner would talk to in this place').slice(0, 120)}. The learner plays the customer or visitor; the learner's goal is: ${String(b.scenario.goal || 'handle the situation').slice(0, 200)}. Stay in character at all times and speak only Spanish. Do not ask unrelated small-talk questions; respond the way a real person in this place would (offer choices, give prices, ask clarifying questions, ask for payment) and move the scene forward one step at a time. This overrides the rule about asking a follow-up question: only ask what your character would naturally ask. If the learner seems stuck, offer two simple options in Spanish. When the goal is complete, say a natural goodbye and end your message with "(Fin del escenario)".` : ''
   ].filter(Boolean).join('\n');
   return `You are a warm, patient Spanish conversation partner for an English-speaking learner whose speaking level is ${rating} on the Duolingo Spanish score scale (roughly lower intermediate). Speak only Spanish.
 Dialect: ${DIALECTS[dialect] || DIALECTS.mexico}.
@@ -143,6 +144,15 @@ const handlers = {
       last = model + ' no audio';
     }
     throw new Error('TTS unavailable: ' + last);
+  },
+
+  async scenario(env, b) {
+    const sc = String(b.scenario || '').trim().slice(0, 120);
+    if (!sc) throw new Error('Type a scenario first');
+    const system = `You design short Spanish role-play practice scenes for an English-speaking learner at level ${b.rating || 47.5} on the Duolingo Spanish score. Dialect target: ${DIALECTS[b.dialect] || DIALECTS.mexico}. Reply with JSON only.`;
+    const ask = `The learner asked to practice this scenario: "${sc}" (it may be English or Spanish, possibly without accents). JSON: {"title":"short Spanish title with correct accents, such as Panadería","role":"who the app plays, in English, such as the baker behind the counter","goal":"the learner's concrete goal in English, such as order two pieces of bread and a coffee and pay","setup":"one sentence in English setting the scene","opening":"the first thing the other person says, in Spanish, in character, one or two short sentences at the learner's level","phrases":[{"es":"a useful Spanish phrase for this scene","en":"English meaning"}]}. Give 5 useful phrases the learner may need, using vocabulary natural for the dialect.`;
+    const out = await gemini(env, { system, contents: [{ role: 'user', parts: [{ text: ask }] }], json: true, maxTokens: 900, temperature: 0.7 });
+    return JSON.parse(out);
   },
 
   async translate_text(env, b) {

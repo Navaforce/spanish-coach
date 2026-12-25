@@ -49,6 +49,15 @@
   .tabs { display:flex; gap:8px; padding:0 16px 8px; }
   .tab { flex:1; font:inherit; font-weight:900; font-size:15px; border:0; border-radius:99px; padding:8px; background:rgba(255,255,255,.18); color:#fff; }
   .tab.on { background:var(--sun); color:var(--ink); box-shadow:0 3px 0 #b8860b; }
+  #sc { flex:1; overflow-y:auto; padding:8px 16px 14px; color:#fff; }
+  #sc input { width:100%; font:inherit; font-size:19px; padding:12px; border:3px solid var(--sun); border-radius:18px; background:var(--cream); color:var(--ink); }
+  #sc .row2 { display:flex; gap:10px; margin:10px 0; }
+  #sc .row2 .btn { flex:1; margin:0; padding:14px; font-size:17px; }
+  #sc-chips { display:flex; flex-wrap:wrap; gap:8px; margin-top:6px; }
+  #sc-chips button { font:inherit; font-weight:800; font-size:15px; border:0; border-radius:99px; padding:8px 14px; background:var(--cream); color:var(--ink); box-shadow:0 3px 0 rgba(0,0,0,.25); }
+  #sc .lbl { font-size:12px; font-weight:800; text-transform:uppercase; letter-spacing:.5px; margin:14px 0 4px; color:#ffe9a8; }
+  #ed { padding:0 16px 6px; }
+  #ed textarea { width:100%; min-height:84px; font:inherit; font-size:19px; padding:10px 12px; border:3px solid var(--sun); border-radius:16px; background:var(--cream); color:var(--ink); }
   .view { flex:1; display:flex; flex-direction:column; min-height:0; }
   .view[hidden] { display:none; }
   #tr { flex:1; overflow-y:auto; padding:8px 14px 14px; }
@@ -102,17 +111,28 @@
   <select id="dialect"><option value="mexico">México</option><option value="florida">Florida</option><option value="central">Centroamérica</option></select>
   <button id="gear" class="gear">Setup</button>
 </header>
-<div class="tabs"><button class="tab on" id="tab-chat">Conversation</button><button class="tab" id="tab-tr">Translate</button></div>
+<div class="tabs"><button class="tab on" id="tab-chat">Conversation</button><button class="tab" id="tab-sc">Escenarios</button><button class="tab" id="tab-tr">Translate</button></div>
 <button id="sw"><span id="sw-t">¡Palabrota del día!</span><small id="sw-s">Tap to reveal today's swear word</small></button>
 <div class="view" id="view-chat">
 <div id="log"></div>
 <div id="status">Tap Start. Then tap Speak to talk and Done when you finish. Tap any word or bubble for English.</div>
+<div id="ed" hidden><textarea id="ed-t" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" aria-label="Edit what you said"></textarea></div>
 <div id="serape"></div>
 <div id="bar">
   <button id="main" style="flex:2">Start</button>
+  <button id="more" class="alt" style="background:linear-gradient(180deg,#2bb3a3,#00897b);box-shadow:0 4px 0 #00574d" hidden>Add</button>
   <button id="retry" class="alt" style="background:#e8870e;box-shadow:0 4px 0 #a35a06" hidden>Retry</button>
   <button id="pause" class="alt" disabled>Pause</button>
 </div>
+</div>
+<div class="view" id="view-sc" hidden>
+  <div id="sc">
+    <div class="lbl" style="margin-top:0">Type or say a place or situation (tap the mic on your keyboard to say it)</div>
+    <input id="sc-in" placeholder="panadería, estación de autobús, restaurante..." autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" enterkeyhint="go">
+    <div class="row2"><button class="btn" id="sc-go">Start scenario</button></div>
+    <div class="lbl">Ideas</div><div id="sc-chips"></div>
+    <div id="sc-cur"></div>
+  </div>
 </div>
 <div class="view" id="view-tr" hidden>
   <div id="tr">
@@ -126,6 +146,7 @@
   <strong>Setup (stored only on this phone)</strong>
   <label>Worker URL<input id="s-url" placeholder="https://spanish-coach-proxy.xxx.workers.dev" autocapitalize="off" autocorrect="off"></label>
   <input type="text" name="username" value="spanish-coach" autocomplete="username" hidden>
+  <label>Edit before sending<select id="s-edit" style="width:100%;font:inherit;padding:10px;margin:6px 0 12px;border-radius:12px"><option value="on">On: fix the text, then tap Send</option><option value="off">Off: Done sends right away</option></select></label>
   <label>Voice<select id="s-voice" style="width:100%;font:inherit;padding:10px;margin:6px 0 12px;border-radius:12px"><option value="studio">Studio voice (Gemini, clearer, about 2 s slower)</option><option value="phone">Phone voice (instant, can be silent on iPhone)</option></select></label>
   <label>Install token<input id="s-tok" name="token" type="password" autocomplete="current-password" autocapitalize="off" autocorrect="off"></label>
   <button class="btn" id="s-save">Save</button> <button class="btn grey" id="s-close">Close</button>
@@ -137,9 +158,9 @@
 <dialog id="profile"><div id="p-body"></div><button class="btn grey" id="p-close" style="margin-top:14px">Close</button><div class="mute" id="p-ver" style="margin-top:12px;text-align:center"></div></dialog>
 <div id="cele"><div class="n" id="cele-n"></div><div id="cele-t" style="font-size:22px;margin-top:8px"></div><div style="margin-top:24px;opacity:.8">Tap to continue</div></div>
 
-<script src="profile.js?v=0.8.0"></script>
+<script src="profile.js?v=0.9.0"></script>
 <script>
-const BUILD = '0.8.0';
+const BUILD = '0.9.0';
 const DBG = [], dbg = m => { DBG.push(new Date().toTimeString().slice(0,8) + ' ' + m); if (DBG.length > 120) DBG.shift(); };
 const wurl = () => localStorage.getItem('url') || DEFAULT_URL;
 const $ = id => document.getElementById(id);
@@ -179,9 +200,9 @@ renderAvatar();
 
 $('dialect').value = LS.get('dialect') || 'mexico';
 $('dialect').onchange = () => LS.set('dialect', $('dialect').value);
-$('gear').onclick = () => { $('dbg').textContent = DBG.slice(-40).join('\n'); $('s-url').value = wurl(); $('s-tok').value = LS.get('tok'); $('s-voice').value = voiceMode(); $('setup').showModal(); };
+$('gear').onclick = () => { $('dbg').textContent = DBG.slice(-40).join('\n'); $('s-url').value = wurl(); $('s-tok').value = LS.get('tok'); $('s-voice').value = voiceMode(); $('s-edit').value = LS.get('edit') || 'on'; $('setup').showModal(); };
 $('s-close').onclick = () => $('setup').close();
-$('s-save').onclick = () => { LS.set('url', ($('s-url').value.trim() || DEFAULT_URL).replace(/\/$/,'')); LS.set('tok', $('s-tok').value.trim()); LS.set('voice', $('s-voice').value); $('setup').close(); pullProfile(); };
+$('s-save').onclick = () => { LS.set('url', ($('s-url').value.trim() || DEFAULT_URL).replace(/\/$/,'')); LS.set('tok', $('s-tok').value.trim()); LS.set('voice', $('s-voice').value); LS.set('edit', $('s-edit').value); $('setup').close(); pullProfile(); };
 
 const status = t => $('status').textContent = t;
 
@@ -305,17 +326,17 @@ document.addEventListener('pointerdown', () => { wakeAudio(); }, true);
 document.addEventListener('pointerdown', unlockVoice, { once: true });
 async function replay(text, rate) {
   if (state === 'listening' || state === 'thinking') { status('Tap Done first, then play.'); return; }
-  const wasIdle = state === 'idle'; state = wasIdle ? 'idle' : 'speaking'; tEnd = 0; setButtons();
+  const keep = state === 'idle' || state === 'edit'; if (!keep) state = 'speaking'; tEnd = 0; setButtons();
   await say(text, rate);
   if (state === 'speaking') { state = 'ready'; setButtons(); }
 }
 
 /* ---------- listening: tap Speak to start, tap Done to stop ---------- */
-function startListening() {
+function startListening(carry, bubble) {
   if (!SR) { status('Speech recognition not available.'); return; }
   stopVoice(); audioMode('auto'); tEnd = 0; setRetry(null);
   state = 'listening'; setButtons(); status('Starting microphone...'); dbg('listen tap');
-  const s = { bubble:null, carry:'', last:'', lastAt:0, done:false, audio:false, lastStart:0, tries:0 }; curS = s;
+  const s = { bubble:bubble || null, carry:carry || '', last:'', lastAt:0, done:false, audio:false, lastStart:0, tries:0 }; curS = s;
   runRec(s); watchdog(s);
 }
 function watchdog(s) {
@@ -359,8 +380,22 @@ async function finish(s) {
   await sleep(400);
   const text = (s.carry + ' ' + s.last).trim();
   if (!text) { if (s.bubble) s.bubble.remove(); state = 'ready'; setButtons(); status('I did not hear anything. Tap Speak and try again.'); return; }
-  tEnd = s.lastAt || performance.now(); setText(s.bubble, text); checkSentence(s.bubble, text); turn(text);
+  tEnd = s.lastAt || performance.now();
+  if ((LS.get('edit') || 'on') === 'on') {
+    editS = s; state = 'edit'; $('ed-t').value = text; $('ed').hidden = false; setButtons();
+    status('Fix anything that is wrong, then tap Send. Tap Add to say more.'); return;
+  }
+  setText(s.bubble, text); checkSentence(s.bubble, text); turn(text);
 }
+let editS = null;
+function hideEditor() { $('ed').hidden = true; }
+function sendEdit() {
+  const s = editS, text = $('ed-t').value.trim().replace(/\s+/g, ' '); hideEditor(); editS = null;
+  if (!text) { if (s && s.bubble) s.bubble.remove(); state = 'ready'; setButtons(); status('Nothing to send. Tap Speak to try again.'); return; }
+  const b = (s && s.bubble) || addMsg('me', '');
+  tEnd = performance.now(); setText(b, text); checkSentence(b, text); turn(text);
+}
+$('more').onclick = () => { if (state !== 'edit') return; const s = editS, carry = $('ed-t').value.trim(); hideEditor(); editS = null; startListening(carry, s && s.bubble); };
 
 const norm = t => String(t || '').toLowerCase().replace(/ñ/g, '#').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^\p{L}\p{N}# ]/gu, ' ').replace(/\s+/g, ' ').trim();
 const realMistakes = ms => (ms || []).filter(m => m && m.correct && norm(m.said) !== norm(m.correct));
@@ -390,17 +425,50 @@ async function turn(text, redo) {
     const j = await api('chat', chatBody());
     if (state !== 'thinking') return;
     tReply = performance.now(); history.push({ role:'app', text: j.reply });
-    addMsg('app', j.reply); state = 'speaking'; setButtons(); await say(j.reply);
+    addMsg('app', j.reply); state = 'speaking'; setButtons(); if (/fin del escenario/i.test(j.reply)) status('Scenario complete! Tap Pause for your review, or pick another scenario.'); await say(j.reply);
   } catch (err) { status('Could not get a reply (' + err.message.slice(0, 80) + '). Tap Retry to resend your answer.'); state = 'ready'; setButtons(); setRetry(() => turn(text, true)); return; }
   if (state === 'speaking') { state = 'ready'; setButtons(); }
 }
-function chatBody(extra) { return Object.assign({ history, dialect: $('dialect').value, rating: P.rating, focus, weak: Profile.weak(P) }, extra || {}); }
+let scenario = null;
+function chatBody(extra) { return Object.assign({ history, dialect: $('dialect').value, rating: P.rating, focus, weak: Profile.weak(P), scenario: scenario ? { title: scenario.title, role: scenario.role, goal: scenario.goal } : undefined }, extra || {}); }
+async function openingLine() {
+  if (scenario && !scenario.ready) {
+    const j = await api('scenario', { scenario: scenario.ask, dialect: $('dialect').value, rating: P.rating });
+    if (!j.opening) throw new Error('The scenario came back empty.');
+    scenario = Object.assign(scenario, j, { ready: true }); renderScenarioCard(); renderScenarioCur();
+    return { reply: j.opening };
+  }
+  return api('chat', chatBody({ history: [], start: true }));
+}
+function renderScenarioCard() {
+  const c = el('div', 'panel'); c.append(el('h3', null, 'Escenario: ' + scenario.title), el('div', null, scenario.setup || ''), el('div', 'mute', 'You play: the customer. Your goal: ' + (scenario.goal || '')));
+  const ph = (scenario.phrases || []).slice(0, 5);
+  if (ph.length) { c.append(el('div', 'mute', 'Useful phrases (tap to hear):')); ph.forEach(p => { const b = addMsg('app', p.es, c); b.style.maxWidth = '100%'; b.insertBefore(el('span', 'en', p.en), b.querySelector('.tools')); }); }
+  $('log').appendChild(c); $('log').scrollTop = $('log').scrollHeight;
+}
+const SCENES = ['Panadería','Restaurante','Estación de autobús','Aeropuerto','Hotel','Mercado','Supermercado','Farmacia','Taxi','Con el médico','Tienda de buceo','Gasolinera','Banco y cambio de dinero','Alquilar una lancha','Aduana y migración','Pedir indicaciones'];
+SCENES.forEach(n => { const b = el('button', null, n); b.onclick = () => startScenario(n); $('sc-chips').appendChild(b); });
+$('sc-go').onclick = () => { const t = $('sc-in').value.trim(); if (t) startScenario(t); };
+$('sc-in').addEventListener('keydown', e => { if (e.key === 'Enter') $('sc-go').click(); });
+function renderScenarioCur() {
+  const c = $('sc-cur'); c.textContent = ''; if (!scenario) return;
+  c.append(el('div', 'lbl', 'Current scenario'), el('div', null, scenario.title || scenario.ask));
+  const end = el('button', 'btn grey', 'End scenario (free conversation)'); end.onclick = () => { scenario = null; renderScenarioCur(); status('Scenario ended. Your conversation continues as free chat.'); showTab('chat'); }; c.append(end);
+}
+function startScenario(name) {
+  if (state === 'listening' || state === 'thinking') { status('Tap Done first, then start a scenario.'); return; }
+  const unsent = history.slice(reviewedUpTo).some(m => m.role === 'user');
+  if (unsent && !confirm('Start a new scenario? Your current conversation has not been reviewed yet (tap Pause first if you want the review).')) return;
+  stopVoice(); setRetry(null); hideEditor(); editS = null; history = []; reviewedUpTo = 0; focus = ''; $('log').textContent = ''; state = 'idle';
+  scenario = { ask: name, title: name }; setButtons(); showTab('chat'); begin();
+}
+
 
 function setButtons() {
-  const labels = { idle: history.length ? 'Resume' : 'Start', ready: 'Speak', speaking: 'Speak', listening: 'Done', thinking: '...' };
+  const labels = { idle: history.length ? 'Resume' : 'Start', ready: 'Speak', speaking: 'Speak', listening: 'Done', thinking: '...', edit: 'Send' };
   $('main').textContent = labels[state]; $('main').disabled = state === 'thinking';
-  $('main').style.background = state === 'listening' ? '#c0392b' : '';
-  $('pause').disabled = state === 'idle';
+  $('pause').disabled = state === 'idle'; $('more').hidden = state !== 'edit';
+  $('main').style.background = state === 'listening' ? '#c0392b' : state === 'edit' ? '#00897b' : '';
 }
 
 async function begin() {
@@ -412,7 +480,7 @@ async function begin() {
   P.sessions++; saveP();
   state = 'thinking'; setButtons(); status('Starting...'); tEnd = 0;
   try {
-    const j = await api('chat', chatBody({ history: [], start: true }));
+    const j = await openingLine();
     if (state !== 'thinking') return;
     history.push({ role:'app', text: j.reply }); addMsg('app', j.reply); state = 'speaking'; setButtons(); await say(j.reply);
   } catch (err) { status(err.message); state = 'idle'; setButtons(); return; }
@@ -420,14 +488,16 @@ async function begin() {
 }
 $('main').onclick = () => {
   if (state === 'idle') return begin();
+  if (state === 'edit') return sendEdit();
   if (state === 'ready' || state === 'speaking') return startListening();
   if (state === 'listening' && curS) return finish(curS);
 };
 
 /* ---------- pause and review ---------- */
-function newConversation() { setRetry(null); history = []; reviewedUpTo = 0; focus = ''; $('log').textContent = ''; setButtons(); status('Tap Start for a new conversation.'); }
+function newConversation() { setRetry(null); scenario = null; hideEditor(); renderScenarioCur(); history = []; reviewedUpTo = 0; focus = ''; $('log').textContent = ''; setButtons(); status('Tap Start for a new conversation.'); }
 
 $('pause').onclick = async () => {
+  if (state === 'edit' && editS && editS.bubble) editS.bubble.remove(); hideEditor(); editS = null;
   state = 'idle'; if (curS) curS.done = true; try { rec && rec.abort(); } catch (e) {} stopVoice();
   if (wake) { wake.release().catch(()=>{}); wake = null; }
   if (sessionStart) { P.minutes += (Date.now() - sessionStart) / 60000; sessionStart = 0; saveP(); }
@@ -460,13 +530,13 @@ $('pause').onclick = async () => {
 
 /* ---------- tabs and Translate ---------- */
 function showTab(t) {
-  if (t === 'tr' && state === 'listening') { status('Tap Done first, then switch tabs.'); return; }
+  if (t !== 'chat' && state === 'listening') { status('Tap Done first, then switch tabs.'); return; }
   stopVoice();
-  $('view-chat').hidden = t === 'tr'; $('view-tr').hidden = t !== 'tr';
-  $('tab-chat').classList.toggle('on', t !== 'tr'); $('tab-tr').classList.toggle('on', t === 'tr');
-  if (t === 'tr') $('tr-in').focus();
+  $('view-chat').hidden = t !== 'chat'; $('view-tr').hidden = t !== 'tr'; $('view-sc').hidden = t !== 'sc';
+  $('tab-chat').classList.toggle('on', t === 'chat'); $('tab-tr').classList.toggle('on', t === 'tr'); $('tab-sc').classList.toggle('on', t === 'sc');
+  if (t === 'tr') $('tr-in').focus(); if (t === 'sc') renderScenarioCur();
 }
-$('tab-chat').onclick = () => showTab('chat'); $('tab-tr').onclick = () => showTab('tr');
+$('tab-sc').onclick = () => showTab('sc'); $('tab-chat').onclick = () => showTab('chat'); $('tab-tr').onclick = () => showTab('tr');
 $('tr-clear').onclick = () => { $('tr-in').value = ''; $('tr-out').textContent = ''; $('tr-in').focus(); };
 $('tr-go').onclick = async () => {
   const text = $('tr-in').value.trim(); if (!text) return;

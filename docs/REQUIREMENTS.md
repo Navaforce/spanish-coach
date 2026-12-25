@@ -34,6 +34,7 @@ Living document. Add rows, never renumber. Change `Status` as work progresses.
 | C-07 | Mixed-language tolerance: an English word mid-sentence is understood, the Spanish word is supplied, and the conversation continues | Added | P0 | Built, needs iPhone check | |
 | C-08 | App keeps me talking most of the time: short replies, follow-up questions | Added | P0 | Built, needs iPhone check | Target: I speak 60%+ of the time |
 | C-09 | Pause button stops the conversation and can resume it later with context | User | P0 | Built, needs iPhone check | Pause triggers R-01 |
+| C-10 | Edit before sending: after Done, the transcript appears in an editable box; fix it, tap Send, or tap Add to say more. Setup toggle turns it off | User | P0 | Built, needs iPhone check | Dec 25, build 0.9.0 |
 | C-10 | Recasting: the app naturally rephrases my error correctly in its next reply, without stopping the flow | Added | P1 | Built, needs iPhone check | Full correction waits for the pause |
 | C-11 | Choose a scenario or free chat before starting | Added | P1 | Proposed | See M-04 |
 | C-12 | Handles AirPods, speaker, phone calls and app switching without breaking the session | Added | P1 | Proposed | |
@@ -127,7 +128,7 @@ Living document. Add rows, never renumber. Change `Status` as work progresses.
 | M-01 | Spaced repetition of my weak words and phrases (FSRS-style scheduling), spoken not just read | Added | P1 | Proposed | |
 | M-02 | Weak words and concepts are deliberately re-used in later conversations | Added | P1 | Built, needs iPhone check | |
 | M-03 | Teach phrases and chunks, not just single words | Added | P1 | Proposed | |
-| M-04 | Role-play scenarios with a goal: restaurant, hotel, taxi, customs, doctor, renting a dive boat, market bargaining, small talk | Added | P1 | Proposed | |
+| M-04 | Role-play scenarios (Escenarios tab): type or say any place or situation (panadería, estación de autobús, restaurante) or tap an idea chip; the app plays the other person, shows the goal and 5 useful phrases, and ends with a completion note | User | P1 | Built, needs iPhone check | Dec 25, build 0.9.0; Worker route /scenario plus roleplay clause in /chat |
 | M-05 | Interest packs: diving and spearfishing, boats and fishing, travel, food, work and tech | Added | P1 | Proposed | Built from your interests |
 | M-06 | Daily 10 to 15 minute plan and a reminder | Added | P1 | Proposed | iOS web push works only for Home Screen apps |
 | M-07 | Short listening clips at my level for comprehension practice | Added | P2 | Proposed | |
@@ -216,3 +217,4 @@ Living document. Add rows, never renumber. Change `Status` as work progresses.
 | 2026-12-24 | Build 0.6.2: Gemini model fallback chain in the Worker, automatic client retry, Retry buttons (U-14). |
 | 2026-12-24 | Build 0.7.0: Translate tab (T-08), tab bar under the header. |
 | 2026-12-24 | Build 0.8.0: swear word of the day banner (S-05). |
+| 2026-12-25 | Build 0.9.0: Escenarios role-play tab (M-04) and edit before sending (C-10). |
