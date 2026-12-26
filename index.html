@@ -23,7 +23,7 @@
   #avatar.pulse { animation:pulse 1.2s ease-in-out 3; }
   @keyframes pulse { 50% { transform:scale(1.25); box-shadow:0 0 0 12px rgba(255,197,51,.55); } }
   header .t { flex:1; font-weight:900; font-size:26px; font-family:"Marker Felt","Chalkboard SE",ui-rounded,system-ui; letter-spacing:.5px; text-shadow:2px 2px 0 var(--pink); }
-  header select, header button.gear { font:inherit; font-size:14px; border-radius:99px; border:0; padding:8px 12px; background:var(--cream); color:var(--ink); font-weight:700; }
+  #p-menu select, #p-menu button.gear { font:inherit; font-size:14px; border-radius:99px; border:0; padding:8px 12px; background:var(--cream); color:var(--ink); font-weight:700; }
   #log { flex:1; overflow-y:auto; padding:8px 14px; }
   .msg { position:relative; max-width:88%; margin:10px 0; padding:10px 14px; border-radius:20px 20px 20px 6px; background:var(--cream); border-left:6px solid var(--ok); box-shadow:0 2px 0 rgba(0,0,0,.18); }
   .msg.me { margin-left:auto; background:var(--soft); border-left:0; border-right:6px solid var(--pink); border-radius:20px 20px 6px 20px; padding-right:40px; }
@@ -108,8 +108,6 @@
 <header>
   <button id="avatar" aria-label="Open profile">47.5</button>
   <div class="t">¡Habla!</div>
-  <select id="dialect"><option value="mexico">México</option><option value="florida">Florida</option><option value="central">Centroamérica</option></select>
-  <button id="gear" class="gear">Setup</button>
 </header>
 <div class="tabs"><button class="tab on" id="tab-chat">Conversation</button><button class="tab" id="tab-sc">Escenarios</button><button class="tab" id="tab-tr">Translate</button></div>
 <button id="sw"><span id="sw-t">¡Palabrota del día!</span><small id="sw-s">Tap to reveal today's swear word</small></button>
@@ -122,7 +120,7 @@
   <button id="main" style="flex:2">Start</button>
   <button id="more" class="alt" style="background:linear-gradient(180deg,#2bb3a3,#00897b);box-shadow:0 4px 0 #00574d" hidden>Add</button>
   <button id="retry" class="alt" style="background:#e8870e;box-shadow:0 4px 0 #a35a06" hidden>Retry</button>
-  <button id="pause" class="alt" disabled>Pause</button>
+  <button id="pause" class="alt" disabled>Review</button>
 </div>
 </div>
 <div class="view" id="view-sc" hidden>
@@ -155,12 +153,12 @@
 
 <dialog id="swd"><div id="swd-body"></div><button class="btn grey" id="swd-close" style="margin-top:14px">Close</button></dialog>
 
-<dialog id="profile"><div id="p-body"></div><button class="btn grey" id="p-close" style="margin-top:14px">Close</button><div class="mute" id="p-ver" style="margin-top:12px;text-align:center"></div></dialog>
+<dialog id="profile"><div id="p-menu" style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:10px"><select id="dialect" aria-label="Region"><option value="mexico">México</option><option value="florida">Florida</option><option value="central">Centroamérica</option></select><button id="gear" class="gear">Setup</button><button id="sw-menu" class="gear" style="background:#c0392b;color:#fff">¡Palabrota del día!</button></div><div id="p-body"></div><button class="btn grey" id="p-close" style="margin-top:14px">Close</button><div class="mute" id="p-ver" style="margin-top:12px;text-align:center"></div></dialog>
 <div id="cele"><div class="n" id="cele-n"></div><div id="cele-t" style="font-size:22px;margin-top:8px"></div><div style="margin-top:24px;opacity:.8">Tap to continue</div></div>
 
-<script src="profile.js?v=0.9.0"></script>
+<script src="profile.js?v=0.9.1"></script>
 <script>
-const BUILD = '0.9.0';
+const BUILD = '0.9.1';
 const DBG = [], dbg = m => { DBG.push(new Date().toTimeString().slice(0,8) + ' ' + m); if (DBG.length > 120) DBG.shift(); };
 const wurl = () => localStorage.getItem('url') || DEFAULT_URL;
 const $ = id => document.getElementById(id);
@@ -200,7 +198,7 @@ renderAvatar();
 
 $('dialect').value = LS.get('dialect') || 'mexico';
 $('dialect').onchange = () => LS.set('dialect', $('dialect').value);
-$('gear').onclick = () => { $('dbg').textContent = DBG.slice(-40).join('\n'); $('s-url').value = wurl(); $('s-tok').value = LS.get('tok'); $('s-voice').value = voiceMode(); $('s-edit').value = LS.get('edit') || 'on'; $('setup').showModal(); };
+$('gear').onclick = () => { $('profile').close(); $('dbg').textContent = DBG.slice(-40).join('\n'); $('s-url').value = wurl(); $('s-tok').value = LS.get('tok'); $('s-voice').value = voiceMode(); $('s-edit').value = LS.get('edit') || 'on'; $('setup').showModal(); };
 $('s-close').onclick = () => $('setup').close();
 $('s-save').onclick = () => { LS.set('url', ($('s-url').value.trim() || DEFAULT_URL).replace(/\/$/,'')); LS.set('tok', $('s-tok').value.trim()); LS.set('voice', $('s-voice').value); LS.set('edit', $('s-edit').value); $('setup').close(); pullProfile(); };
 
@@ -287,12 +285,18 @@ function phoneSay(text, rate) {
 const audioCache = new Map(); let sayId = 0, ctx = null, curSrc = null;
 const voiceMode = () => LS.get('voice') || 'studio';
 const getCtx = () => ctx || (ctx = new (window.AudioContext || window.webkitAudioContext)());
-async function wakeAudio() { try { const c = getCtx(); if (c.state !== 'running') await Promise.race([c.resume(), sleep(600)]); return c.state === 'running'; } catch (e) { return false; } }
+async function wakeAudio() {
+  try {
+    const c = getCtx();
+    for (let i = 0; i < 3 && c.state !== 'running'; i++) { await Promise.race([c.resume(), sleep(700)]); if (c.state !== 'running') await sleep(150); }
+    return c.state === 'running';
+  } catch (e) { return false; }
+}
 function stopVoice() { sayId++; try { curSrc && curSrc.stop(); } catch (e) {} curSrc = null; try { speechSynthesis.cancel(); } catch (e) {} }
 async function getBuffer(text) {
   const k = $('dialect').value + '|' + text; if (audioCache.has(k)) return audioCache.get(k);
   const pr = (async () => {
-    const j = await api('tts', { text, dialect: $('dialect').value }), c = getCtx();
+    const j = await Promise.race([api('tts', { text, dialect: $('dialect').value }), sleep(9000).then(() => { throw new Error('voice timed out'); })]), c = getCtx();
     if (j.audio) { const bin = atob(j.audio), u8 = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i); return c.decodeAudioData(u8.buffer); }
     const bin = atob(j.pcm), n = bin.length >> 1, buf = c.createBuffer(1, n, 24000), ch = buf.getChannelData(0);
     for (let i = 0; i < n; i++) { const v = bin.charCodeAt(2 * i) | (bin.charCodeAt(2 * i + 1) << 8); ch[i] = (v > 32767 ? v - 65536 : v) / 32768; }
@@ -305,7 +309,9 @@ function playBuf(buf, rate) {
   return new Promise(async res => {
     if (!(await wakeAudio())) { dbg('audio context not running'); status('Sound is blocked. Tap Play on a bubble.'); return res(); }
     const c = getCtx(), src = c.createBufferSource(); src.buffer = buf; src.playbackRate.value = rate; src.connect(c.destination); curSrc = src;
-    src.onended = () => { dbg('voice end'); res(); };
+    let done = false; const fin = () => { if (done) return; done = true; clearTimeout(guard); res(); };
+    const guard = setTimeout(() => { dbg('voice end guard'); fin(); }, (buf.duration / rate + 2.5) * 1000);
+    src.onended = () => { dbg('voice end'); fin(); };
     status(''); dbg('voice playing'); src.start(0);
   });
 }
@@ -314,7 +320,8 @@ async function say(text, rate) {
     const id = ++sayId; audioMode('playback');
     const parts = (text.match(/[^.!?]+[.!?]*/g) || [text]).map(t => t.trim()).filter(Boolean).slice(0, 4);
     try {
-      status('Preparing voice...'); const bufs = parts.map(getBuffer); bufs.forEach(p => p.catch(() => {}));
+      status('Preparing voice...'); wakeAudio(); const bufs = parts.map(getBuffer); bufs.forEach(p => p.catch(() => {}));
+      wakeAudio();
       for (const p of bufs) { const buf = await p; if (id !== sayId) return; await playBuf(buf, (rate || 0.95) < 0.8 ? 0.8 : 1); if (id !== sayId) return; }
       return;
     } catch (e) { dbg('studio voice failed ' + e.message); if (id !== sayId) return; status('Studio voice unavailable, using the phone voice.'); }
@@ -425,7 +432,7 @@ async function turn(text, redo) {
     const j = await api('chat', chatBody());
     if (state !== 'thinking') return;
     tReply = performance.now(); history.push({ role:'app', text: j.reply });
-    addMsg('app', j.reply); state = 'speaking'; setButtons(); if (/fin del escenario/i.test(j.reply)) status('Scenario complete! Tap Pause for your review, or pick another scenario.'); await say(j.reply);
+    addMsg('app', j.reply); state = 'speaking'; setButtons(); if (/fin del escenario/i.test(j.reply)) status('Scenario complete! Tap Review for your review, or pick another scenario.'); await say(j.reply);
   } catch (err) { status('Could not get a reply (' + err.message.slice(0, 80) + '). Tap Retry to resend your answer.'); state = 'ready'; setButtons(); setRetry(() => turn(text, true)); return; }
   if (state === 'speaking') { state = 'ready'; setButtons(); }
 }
@@ -458,7 +465,7 @@ function renderScenarioCur() {
 function startScenario(name) {
   if (state === 'listening' || state === 'thinking') { status('Tap Done first, then start a scenario.'); return; }
   const unsent = history.slice(reviewedUpTo).some(m => m.role === 'user');
-  if (unsent && !confirm('Start a new scenario? Your current conversation has not been reviewed yet (tap Pause first if you want the review).')) return;
+  if (unsent && !confirm('Start a new scenario? Your current conversation has not been reviewed yet (tap Review first if you want the review).')) return;
   stopVoice(); setRetry(null); hideEditor(); editS = null; history = []; reviewedUpTo = 0; focus = ''; $('log').textContent = ''; state = 'idle';
   scenario = { ask: name, title: name }; setButtons(); showTab('chat'); begin();
 }
@@ -599,7 +606,10 @@ async function openSwear() {
   if (j.avoid) body.append(el('h3', null, 'When not to'), el('div', null, j.avoid));
   unlockVoice();
 }
-$('sw').onclick = openSwear; $('swd-close').onclick = () => { stopVoice(); $('swd').close(); };
+const swSeenKey = () => 'swSeen:' + new Date().toLocaleDateString('en-CA');
+function hideSwBanner() { $('sw').hidden = LS.get(swSeenKey()) === '1'; }
+$('sw').onclick = () => { LS.set(swSeenKey(), '1'); hideSwBanner(); openSwear(); };
+$('sw-menu').onclick = () => { $('profile').close(); openSwear(); }; hideSwBanner(); $('swd-close').onclick = () => { stopVoice(); $('swd').close(); };
 $('swd').addEventListener('click', e => { if (e.target.closest('#swd-body')) bubbleClick(e); });
 $('swd').addEventListener('close', stopVoice);
 $('dialect').addEventListener('change', renderSwearBanner); renderSwearBanner();
@@ -624,7 +634,7 @@ function openProfile() {
     const pl = document.createElementNS('http://www.w3.org/2000/svg', 'polyline'); pl.setAttribute('points', xy); pl.setAttribute('fill', 'none'); pl.setAttribute('stroke', '#1a8f4d'); pl.setAttribute('stroke-width', '3'); svg.append(pl); b.append(svg);
   }
   P.log.slice(0, 6).forEach(l => b.append(el('div', 'row', new Date(l.t).toLocaleDateString() + '  ' + l.rating.toFixed(1) + (l.why ? ' · ' + l.why : ''))));
-  if (!P.log.length) b.append(el('div', 'mute', 'No steps yet. Have a conversation of at least 3 sentences, then tap Pause.'));
+  if (!P.log.length) b.append(el('div', 'mute', 'No steps yet. Have a conversation of at least 3 sentences, then tap Review.'));
 
   const practice = (label, value) => { const bt = el('button', 'btn small', 'Practice'); bt.onclick = () => { focus = value; $('profile').close(); status('Focus set: ' + label + '. Tap ' + (history.length ? 'Resume' : 'Start') + ' (a new conversation uses it right away).'); }; return bt; };
 
