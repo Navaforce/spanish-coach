@@ -97,6 +97,11 @@
   dialog { border:0; border-radius:20px; padding:16px; width:min(94vw,440px); max-height:86vh; overflow-y:auto; background:var(--cream); color:var(--ink); border-top:8px solid var(--pink); }
   dialog input { width:100%; font:inherit; padding:10px; margin:6px 0 12px; border:2px solid #d9b; border-radius:12px; }
   #p-body h3 { margin:16px 0 4px; font-size:17px; font-family:"Marker Felt","Chalkboard SE",ui-rounded,system-ui; color:var(--pink); }
+  #p-body details { border-top:2px solid #e8c4d6; margin-top:10px; padding-top:4px; }
+  #p-body summary { cursor:pointer; list-style:none; margin:10px 0 4px; font-size:17px; font-weight:800; font-family:"Marker Felt","Chalkboard SE",ui-rounded,system-ui; color:var(--pink); display:flex; align-items:center; gap:8px; }
+  #p-body summary::-webkit-details-marker { display:none; }
+  #p-body summary::before { content:"\25B8"; display:inline-block; width:1em; transition:transform .15s; }
+  #p-body details[open] > summary::before { transform:rotate(90deg); }
   #p-body .big { font-size:48px; font-weight:900; line-height:1.1; color:var(--pink); }
   #p-body .row { display:flex; justify-content:space-between; align-items:center; gap:8px; padding:6px 0; border-top:2px dotted #e3c; border-top-color:#e8c4d6; font-size:15px; }
   #dbg { font-size:11px; white-space:pre-wrap; max-height:140px; overflow:auto; background:#fff; border-radius:8px; padding:6px; margin:0; }
@@ -153,12 +158,12 @@
 
 <dialog id="swd"><div id="swd-body"></div><button class="btn grey" id="swd-close" style="margin-top:14px">Close</button></dialog>
 
-<dialog id="profile"><div id="p-menu" style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:10px"><select id="dialect" aria-label="Region"><option value="mexico">México</option><option value="florida">Florida</option><option value="central">Centroamérica</option></select><button id="gear" class="gear">Setup</button><button id="sw-menu" class="gear" style="background:#c0392b;color:#fff">¡Palabrota del día!</button></div><div id="p-body"></div><button class="btn grey" id="p-close" style="margin-top:14px">Close</button><div class="mute" id="p-ver" style="margin-top:12px;text-align:center"></div></dialog>
+<dialog id="profile"><div id="p-menu" style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:10px"><select id="dialect" aria-label="Region"><option value="mexico">México</option><option value="florida">Florida</option><option value="central">Centroamérica</option></select><button id="gear" class="gear">Setup</button><button id="sw-menu" class="gear" style="background:#c0392b;color:#fff">¡Palabrota del día!</button></div><div id="p-body"></div><button class="btn small grey" id="p-close" style="margin-top:14px">Close</button><div class="mute" id="p-ver" style="margin-top:12px;text-align:center"></div></dialog>
 <div id="cele"><div class="n" id="cele-n"></div><div id="cele-t" style="font-size:22px;margin-top:8px"></div><div style="margin-top:24px;opacity:.8">Tap to continue</div></div>
 
-<script src="profile.js?v=0.9.1"></script>
+<script src="profile.js?v=0.9.2"></script>
 <script>
-const BUILD = '0.9.1';
+const BUILD = '0.9.2';
 const DBG = [], dbg = m => { DBG.push(new Date().toTimeString().slice(0,8) + ' ' + m); if (DBG.length > 120) DBG.shift(); };
 const wurl = () => localStorage.getItem('url') || DEFAULT_URL;
 const $ = id => document.getElementById(id);
@@ -658,13 +663,18 @@ function openProfile() {
   const im = el('button', 'btn small grey', 'Import'); im.style.marginLeft = '8px'; im.onclick = () => { const t = prompt('Paste a backup:'); if (!t) return; try { const o = JSON.parse(t); if (typeof o.rating !== 'number') throw 0; P = Profile.load(t); saveP(); renderAvatar(); openProfile(); } catch (e) { alert('That is not a valid backup.'); } };
   b.append(ex, im);
   b.append(el('h3', null, 'App version'));
-  const rf = el('button', 'btn', 'Refresh to latest version'); rf.onclick = async () => {
+  const rf = el('button', 'btn small', 'Refresh to latest version'); rf.onclick = async () => {
     rf.disabled = true; rf.textContent = 'Saving and refreshing...';
     try { await pushProfile(); await Promise.all([location.pathname, 'profile.js?v=' + BUILD, 'manifest.webmanifest'].map(u => fetch(u, { cache: 'reload' }))); } catch (e) {}
     location.reload();
   };
   b.append(rf, el('div', 'mute', 'Your progress stays on this phone and is backed up first. Never delete the app to refresh it.'));
   $('p-ver').textContent = 'Build ' + BUILD + ' · cloud backup ' + (lastBackup ? new Date(Number(lastBackup)).toLocaleString() : 'not saved yet');
+  Array.from(b.querySelectorAll('h3')).forEach(h => {
+    const d = document.createElement('details'), sm = document.createElement('summary'); sm.textContent = h.textContent;
+    h.replaceWith(d); d.append(sm);
+    while (d.nextSibling && d.nextSibling.nodeName !== 'H3' && d.nextSibling.nodeName !== 'DETAILS') d.append(d.nextSibling);
+  });
   if (!$('profile').open) $('profile').showModal();
 }
 $('avatar').onclick = openProfile;

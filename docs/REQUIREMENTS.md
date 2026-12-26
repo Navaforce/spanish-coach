@@ -219,3 +219,4 @@ Living document. Add rows, never renumber. Change `Status` as work progresses.
 | 2026-12-24 | Build 0.8.0: swear word of the day banner (S-05). |
 | 2026-12-25 | Build 0.9.0: Escenarios role-play tab (M-04) and edit before sending (C-10). |
 | 2026-12-26 | Build 0.9.1: Pause renamed Review; swear banner hides after first open and lives in the menu (S-05); region picker and Setup moved into the avatar menu; voice playback hardening (context wake retries, 9 s TTS timeout, end guard). |
+| 2026-12-26 | Build 0.9.2: avatar menu sections collapse by default with a caret; Refresh and Close buttons shrunk to Export size. |
