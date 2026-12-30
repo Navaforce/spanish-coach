@@ -1,6 +1,6 @@
 # Spanish Coach proxy
 
-Cloudflare Worker that holds the Gemini key. The app calls `/chat`, `/translate`, `/review`.
+Cloudflare Worker that holds the Gemini key. The app calls `/chat`, `/translate`, `/review`, `/explain` (and others; see `src/index.js`).
 
 - Accepts only requests from `ALLOWED_ORIGINS` carrying the right `x-install-token`.
 - Secrets: `GEMINI_API_KEY`, `INSTALL_TOKEN` (set with `wrangler secret put`, never committed).

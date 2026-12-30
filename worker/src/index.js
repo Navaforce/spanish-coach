@@ -167,6 +167,20 @@ Rules: ok and mistakes only apply when the learner wrote Spanish (set ok to true
     return JSON.parse(out);
   },
 
+  async explain(env, b) {
+    const q = String(b.question || '').trim().slice(0, 800);
+    if (!q) throw new Error('Type a question first');
+    const prior = (b.history || []).slice(-4).map(h => ({ q: String(h.q || '').slice(0, 300), a: String(h.a || '').slice(0, 700) }));
+    const system = `You are a friendly, precise Spanish-English language expert answering an English-speaking learner's questions (level ${b.rating || 47.5} on the Duolingo Spanish score) about Spanish and its translation to English: differences between ways to say things, what words and phrases really mean, slang, register, false friends, grammar behind a choice, regional differences. Home dialect: ${DIALECTS[b.dialect] || DIALECTS.mexico}. Answer in English, plainly, with Spanish examples. Be honest about regional variation (say where a word is used or means something different) and flag vulgar or offensive terms. Never invent usage; if a term is rare or uncertain, say so. Reply with JSON only.`;
+    const ctx = prior.length ? 'Earlier in this conversation:\n' + prior.map(h => `Learner: ${h.q}\nYou: ${h.a}`).join('\n') + '\n\n' : '';
+    const ask = `${ctx}Learner's question: "${q}"
+
+JSON: {"answer":"the direct answer in English, 2 to 5 short sentences; use \\n\\n between paragraphs","compare":[{"es":"a Spanish word or phrase being compared","en":"its meaning in English","when":"when and where to use it: register, region, tone"}],"examples":[{"es":"a natural example sentence in Spanish","en":"English translation"}],"tip":"one short memory trick or practical warning, or empty"}.
+Rules: compare lists each option the question is about (or the main senses of a word), at most 5, and may be empty for a pure grammar or culture question. examples: 2 to 4, each showing a different option or sense, in the home dialect unless the question is about another one. Spanish examples use correct accents and punctuation.`;
+    const out = await gemini(env, { system, contents: [{ role: 'user', parts: [{ text: ask }] }], json: true, maxTokens: 1800, temperature: 0.3 });
+    return JSON.parse(out);
+  },
+
   async swear(env, b) {
     const seen = (b.seen || []).slice(-60).map(w => String(w).slice(0, 40)).join(', ');
     const system = `You are a Spanish teacher who teaches adult learners the profanity and vulgar slang they will hear and want to understand. Dialect target: ${DIALECTS[b.dialect] || DIALECTS.mexico}. Reply with JSON only.`;
